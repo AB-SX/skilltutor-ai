@@ -359,7 +359,9 @@ function heatDial(ctx: Ctx, a: Area, level: "low" | "medium" | "high", k: number
 export function drawSubtitle(ctx: Ctx, name: string, color: string, text: string) {
   if (!text) return;
   ctx.font = `27px ${FONT}`;
-  const lines = wrapLines(ctx, text, 1000, 2);
+  // two-line captions are balanced so a single word never sits alone on the second line
+  const full = ctx.measureText(text).width;
+  const lines = wrapLines(ctx, text, full > 1000 ? Math.min(1000, full / 2 + 60) : 1000, 2);
   const h = 22 + lines.length * 34;
   const y = H - 14 - h;
   ctx.fillStyle = "rgba(20,24,30,0.78)"; rr(ctx, 64, y, W - 128, h, 16); ctx.fill();

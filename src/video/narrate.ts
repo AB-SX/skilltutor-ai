@@ -35,12 +35,15 @@ const vc = config.video as any;
 // remove narration from an earlier run so a shorter script can't leave stale segments behind
 for (const f of readdirSync(dir)) if (/^narration-\d+(-part\d+)?\.mp3$/.test(f)) rmSync(path.join(dir, f));
 
-// Scenario (cartoon) scripts: each character has its own voice and the lines are Hinglish
-// (Hindi in Devanagari + English in Latin script, as Bulbul recommends). Slide scripts: one English narrator.
+// Scenario (cartoon) scripts: each character has its own Bulbul voice, chosen for the script's language
+// (config video.voices.<language>). Slide scripts: one English narrator.
 function voiceFor(speaker?: string): { speaker: string; lang: string } {
   if (script.style === "scenario") {
-    const c = vc.characters?.[speaker ?? "tutor"] ?? vc.characters?.tutor;
-    return { speaker: c?.speaker ?? "shubh_enhi_ads", lang: vc.ttsLanguageCode ?? "hi-IN" };
+    const v = vc.voices?.[script.language] ?? vc.voices?.english ?? {};
+    return {
+      speaker: v[speaker ?? "tutor"] ?? "shubh_enhi_ads",
+      lang: v.ttsLanguageCode ?? (script.language === "hinglish" ? "hi-IN" : "en-IN"),
+    };
   }
   return { speaker: vc.narrationSpeaker, lang: "en-IN" };
 }

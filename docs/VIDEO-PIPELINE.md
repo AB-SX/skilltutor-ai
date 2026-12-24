@@ -30,10 +30,12 @@ Review (step 2) is manual: edit `build/<lessonId>/script.json` before narrating.
   about half of the key points, the other adds a short follow-up) → recap (each sums up their own points).
   `video:script` measures how much of the answer and recap each character speaks; outside 30–70% it asks the
   model once more, and warns if the split is still uneven.
-  Each line has `speaker`, `phase`, `narration` (Hinglish for the voice: Hindi in Devanagari, English in Latin script,
-  as Bulbul recommends), `subtitle` (the same line in Roman script for the screen), `onScreenText` (board heading),
-  `pose` and `visual`. Values outside the allowed lists are repaired, not fatal.
-- **Voices**: each character has its own Bulbul v4 Flash `_enhi_` persona (`video.characters` in `config/models.json`).
+  Each line has `speaker`, `phase`, `narration` (the spoken line, also shown as the subtitle), `onScreenText`
+  (board heading), `pose` and `visual`. Values outside the allowed lists are repaired, not fatal.
+- **Language**: `video.language` is `"english"` (default): English-only script, `en-IN` voices.
+  `"hinglish"` writes Hindi words in Devanagari for the voice (as Bulbul recommends) plus a Roman-script `subtitle`.
+- **Voices**: each character has its own Sarvam Bulbul v4 Flash voice per language (`video.voices.<language>`
+  in `config/models.json`: `tutor`, `learner`, `ttsLanguageCode`). Preview voices in Sarvam's playground before changing them.
 - **Rendering** (`src/video/cartoon/`): original flat 2D characters drawn from vector shapes (`character.ts`),
   a scene per skill: creator studio, outdoor shoot, kitchen (`scene.ts`), and a teaching board with animated
   diagrams: question card, checklist, wrong-vs-right compare, rule-of-thirds grid, leading lines, framing,

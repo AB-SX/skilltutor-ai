@@ -51,8 +51,10 @@ npm run video:assemble -- ph-2                             # captioned slides + 
 By default (`config/models.json` → `video.style: "cartoon"`) each lesson becomes an animated **scenario**:
 a common mistake sets up a question, then Asha and Rohan take turns teaching the answer at a board with
 animated diagrams (each explains about half of the key points), and they recap together. `video:script`
-checks the split and asks the model once more if one character does most of the teaching. Lines are Hinglish with two Bulbul voices; mouths move with the
-narration and Roman-script subtitles run along the bottom. A 1-minute video renders in about 15 seconds.
-Characters' names and voices are in `video.characters`; set `video.style` to `"slides"` for the plain
+checks the split and asks the model once more if one character does most of the teaching.
+Videos are in English (`video.language`; `"hinglish"` also works), voiced by two Sarvam Bulbul v4 Flash voices
+set per language in `video.voices`; mouths move with the narration and subtitles run along the bottom.
+A 1-minute video renders in about 15 seconds.
+Characters' names are in `video.characters`; set `video.style` to `"slides"` for the plain
 caption-slide videos instead. `video:dub` is not finished yet (see `src/video/dub.ts`).
 

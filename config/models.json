@@ -26,16 +26,25 @@
     "style": "cartoon",
     "scriptModel": "sarvam-105b",
     "narrationModel": "bulbul:v4-flash",
-    "language": "hinglish",
-    "ttsLanguageCode": "hi-IN",
+    "language": "english",
     "characters": {
       "tutor": {
-        "name": "Asha",
-        "speaker": "ishita_enhi_companion"
+        "name": "Asha"
       },
       "learner": {
-        "name": "Rohan",
-        "speaker": "shubh_enhi_ads"
+        "name": "Rohan"
+      }
+    },
+    "voices": {
+      "english": {
+        "ttsLanguageCode": "en-IN",
+        "tutor": "simran_en_customer",
+        "learner": "shubh_enhi_ads"
+      },
+      "hinglish": {
+        "ttsLanguageCode": "hi-IN",
+        "tutor": "ishita_enhi_companion",
+        "learner": "shubh_enhi_ads"
       }
     },
     "narrationSpeaker": "aparna_en_education",

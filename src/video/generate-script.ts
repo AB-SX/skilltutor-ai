@@ -1,12 +1,12 @@
-// STEP 1 — lesson script as JSON via sarvam-105b: a two-character Hinglish scenario (video.style "cartoon",
-// the default) or a narrated slide script (video.style "slides").
+// STEP 1 — lesson script as JSON via sarvam-105b: a two-character scenario (video.style "cartoon", the default)
+// or a narrated slide script (video.style "slides"). Language: video.language, "english" (default) or "hinglish".
 // usage: npm run video:script -- docs/specs/sample-lesson.json      (writes build/<lessonId>/script.json)
 // Then REVIEW and edit that file (mandatory human gate) before running video:narrate.
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "fs";
 import path from "path";
 import { chat, config, type ChatMessage } from "../server/sarvam/client";
 import { courses } from "../server/seed";
-import { POSES, SAFE_ID, VISUALS, fail, lessonDir, validateScript, type LessonScript } from "./common";
+import { POSES, SAFE_ID, VISUALS, fail, lessonDir, validateScript, type LessonScript, type VideoLanguage } from "./common";
 
 const specPath = process.argv[2] ?? "docs/specs/sample-lesson.json";
 if (!existsSync(specPath)) fail(`Lesson spec not found: ${specPath}`);
@@ -21,6 +21,7 @@ if (!known.includes(lessonId)) {
 
 const vc = config.video as any;
 const style: "cartoon" | "slides" = vc.style === "slides" ? "slides" : "cartoon";
+const language: VideoLanguage = vc.language === "hinglish" ? "hinglish" : "english";
 const tutorName = vc.characters?.tutor?.name ?? "Asha";
 const learnerName = vc.characters?.learner?.name ?? "Rohan";
 
@@ -41,13 +42,19 @@ const SCENARIO_PROMPT = [
   `   each key point is explained fully by one of them (what to do, why it works, a quick example), and the other adds a short`,
   `   follow-up, tip or check question. ${learnerName} must explain about half of the key points himself, accurately and clearly;`,
   `4) recap: they alternate, each summing up the points they explained.`,
-  `Language: natural Hinglish, the way young Indians talk. Each line is spoken by one character and stays short (under 300 characters).`,
+  ...(language === "english"
+    ? [`Language: ENGLISH ONLY. Clear, friendly, simple English as spoken in India; no Hindi words. Each line is spoken by one character and stays short (under 300 characters).`]
+    : [`Language: natural Hinglish, the way young Indians talk. Each line is spoken by one character and stays short (under 300 characters).`]),
   `Return ONLY JSON, no prose:`,
   `{"title": string, "segments": [{`,
   `"speaker": "tutor" | "learner",`,
   `"phase": "situation" | "question" | "answer" | "recap",`,
-  `"narration": the spoken line with every Hindi word in Devanagari script and every English word in Latin script (for example: "अरे Rohan, ये photo थोड़ी boring लग रही है"),`,
-  `"subtitle": the same line written fully in Roman script (for example: "Arre Rohan, ye photo thodi boring lag rahi hai"),`,
+  ...(language === "english"
+    ? [`"narration": the spoken line in English (it is also shown as the subtitle),`]
+    : [
+        `"narration": the spoken line with every Hindi word in Devanagari script and every English word in Latin script (for example: "अरे Rohan, ये photo थोड़ी boring लग रही है"),`,
+        `"subtitle": the same line written fully in Roman script (for example: "Arre Rohan, ye photo thodi boring lag rahi hai"),`,
+      ]),
   `"onScreenText": the key point in simple English, at most 8 words,`,
   `"pose": one of ${POSES.join(", ")} (whoever is explaining uses explain/point/think/thumbsup; the other uses idle/happy/ask/confused),`,
   `"visual": one of ${VISUALS.join(", ")}`,
@@ -76,6 +83,8 @@ function parseReply(text: string): LessonScript {
   const raw = text.match(/\{[\s\S]*\}/)?.[0];
   const parsed = JSON.parse(raw ?? "");
   if (style === "cartoon") parsed.style = "scenario";
+  parsed.language = language;
+  if (language === "english") for (const seg of parsed.segments ?? []) if (seg) delete seg.subtitle; // subtitles = narration
   return validateScript(parsed, lessonId);
 }
 

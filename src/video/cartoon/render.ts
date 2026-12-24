@@ -54,6 +54,33 @@ function registerFonts() {
 
 interface Span { start: number; end: number } // seconds
 
+/** Splits a line into caption chunks of at most `max` characters, breaking at sentence ends, then commas, then words. */
+function subtitleChunks(text: string, max: number): string[] {
+  const pieces = text.replace(/\s+/g, " ").trim().match(/[^.!?।]+[.!?।]+["')]*\s*|[^.!?।]+$/g) ?? [text];
+  const parts: string[] = [];
+  for (const p of pieces.map((x) => x.trim()).filter(Boolean)) {
+    if (p.length <= max) { parts.push(p); continue; }
+    const clauses = p.split(/(?<=[,;:])\s+/);
+    let cur = "";
+    for (const c of clauses) {
+      if (c.length > max) { // still too long: break on words
+        if (cur) { parts.push(cur); cur = ""; }
+        for (const w of c.split(" ")) { if ((cur + " " + w).trim().length > max && cur) { parts.push(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w; }
+        continue;
+      }
+      if ((cur + " " + c).trim().length > max && cur) { parts.push(cur); cur = c; } else cur = cur ? `${cur} ${c}` : c;
+    }
+    if (cur) parts.push(cur);
+  }
+  // join short neighbours back together so captions don't flash by
+  const chunks: string[] = [];
+  for (const p of parts) {
+    const last = chunks[chunks.length - 1];
+    if (last && (last + " " + p).length <= max) chunks[chunks.length - 1] = `${last} ${p}`; else chunks.push(p);
+  }
+  return chunks;
+}
+
 export async function renderCartoon(script: LessonScript, dir: string, out: string) {
   registerFonts();
   const vc = config.video as any;
@@ -117,11 +144,7 @@ export async function renderCartoon(script: LessonScript, dir: string, out: stri
   // ---- subtitle chunks (about two lines each), timed by length within each line
   const subs: { start: number; end: number; text: string; who: Speaker }[] = [];
   segs.forEach((seg, i) => {
-    const words = (seg.subtitle ?? seg.narration).split(/\s+/).filter(Boolean);
-    const chunks: string[] = [];
-    let cur = "";
-    for (const w of words) { if ((cur + " " + w).length > 95 && cur) { chunks.push(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w; }
-    if (cur) chunks.push(cur);
+    const chunks = subtitleChunks(seg.subtitle ?? seg.narration, 95);
     const totalLen = chunks.reduce((n, c) => n + c.length, 0) || 1;
     let t0 = spans[i].start;
     for (const c of chunks) {

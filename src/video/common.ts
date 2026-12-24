@@ -27,7 +27,8 @@ export interface Segment {
   points?: string[]; // checklist items, or [wrong way, right way] for compare
   level?: "low" | "medium" | "high"; // heat_dial
 }
-export interface LessonScript { lessonId: string; skill?: string; title: string; style: "slides" | "scenario"; segments: Segment[] }
+export type VideoLanguage = "english" | "hinglish";
+export interface LessonScript { lessonId: string; skill?: string; title: string; style: "slides" | "scenario"; language: VideoLanguage; segments: Segment[] }
 
 export const BUILD_ROOT = "build";
 export const lessonDir = (lessonId: string) => path.join(BUILD_ROOT, lessonId);
@@ -81,6 +82,7 @@ export function validateScript(s: any, lessonId: string): LessonScript {
     skill: s.skill,
     title: typeof s.title === "string" ? s.title : lessonId,
     style: scenario ? "scenario" : "slides",
+    language: s.language === "hinglish" ? "hinglish" : "english",
     segments: s.segments,
   };
 }
