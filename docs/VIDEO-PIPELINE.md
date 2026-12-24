@@ -25,8 +25,11 @@ Review (step 2) is manual: edit `build/<lessonId>/script.json` before narrating.
 
 ### Cartoon scenario style (default: `video.style = "cartoon"`)
 
-- **Script**: the LLM writes 8–14 lines for two characters, tutor and learner, in four phases:
-  situation (the learner makes a common mistake) → question → answer (the tutor explains every key point) → recap.
+- **Script**: the LLM writes 10–16 lines for two characters who both teach (`tutor` = Asha, `learner` = Rohan
+  in the JSON), in four phases: situation (a common mistake) → question → answer (they take turns: each explains
+  about half of the key points, the other adds a short follow-up) → recap (each sums up their own points).
+  `video:script` measures how much of the answer and recap each character speaks; outside 30–70% it asks the
+  model once more, and warns if the split is still uneven.
   Each line has `speaker`, `phase`, `narration` (Hinglish for the voice: Hindi in Devanagari, English in Latin script,
   as Bulbul recommends), `subtitle` (the same line in Roman script for the screen), `onScreenText` (board heading),
   `pose` and `visual`. Values outside the allowed lists are repaired, not fatal.
