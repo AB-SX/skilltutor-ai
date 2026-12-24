@@ -4,6 +4,7 @@ Optional -- --still renders only frame 48. No API calls or lesson overwrite.
 import bpy
 import math
 import sys
+import json
 from pathlib import Path
 from mathutils import Vector
 
@@ -136,12 +137,18 @@ def character(name,x,female):
 
 a=character('Asha',-1.12,True)
 r=character('Rohan',1.12,False)
-for f in range(1,121,2):
-    for (h,m,arms),active in [(a,f<61),(r,f>=61)]:
+args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+timeline=json.loads(Path(args[args.index('--timeline')+1]).read_text()) if '--timeline' in args else None
+if timeline:
+    s.frame_end=len(timeline['frames'])
+for f in range(1,s.frame_end+1):
+    for (h,m,arms),speaker in [(a,'tutor'),(r,'learner')]:
+        entry=timeline['frames'][f-1] if timeline else None
+        active=entry['speaker']==speaker if entry else (f<61 if speaker=='tutor' else f>=61)
         h.rotation_euler.y=.035*math.sin(f*.09)
         h.rotation_euler.x=.035*math.sin(f*.12) if active else 0
         h.keyframe_insert(data_path='rotation_euler',frame=f)
-        m.scale.z=.028*(1+1.5*abs(math.sin(f*.5))) if active else .028
+        m.scale.z=.028*(1+2.5*entry['level']) if active and entry else (.028*(1+1.5*abs(math.sin(f*.5))) if active else .028)
         m.keyframe_insert(data_path='scale',frame=f)
         for sh,el,d in arms:
             sh.rotation_euler.y=-d*(.22+.18*math.sin(f*.11)) if active else -d*.06
@@ -172,7 +179,7 @@ for loc,power,size,color in [((-4,-4,6),1100,5,(1,.83,.68)),((4,-3,4),750,4,(.68
 s.world=bpy.data.worlds.new('Studio ambient');s.world.use_nodes=True
 s.world.node_tree.nodes.get('Background').inputs[0].default_value=(.22,.27,.34,1)
 s.world.node_tree.nodes.get('Background').inputs[1].default_value=.35
-out=Path('build/blender-cinematic').resolve();out.mkdir(parents=True,exist_ok=True)
+out=Path(args[args.index('--out')+1] if '--out' in args else 'build/blender-cinematic').resolve();out.mkdir(parents=True,exist_ok=True)
 s.render.image_settings.file_format='PNG'
 s.frame_set(48)
 s.render.filepath=str(out/'frame-')
