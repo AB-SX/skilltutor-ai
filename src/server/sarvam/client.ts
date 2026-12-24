@@ -1,6 +1,8 @@
 // Sarvam AI client — one key (SARVAM_API_KEY) covers every model below.
 // LLMs: Token Factory, OpenAI-compatible POST {LLM_BASE}/chat/completions
 // Speech/translate/dub: REST on {API_BASE}. Docs: https://docs.sarvam.ai
+import "../env";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import models from "../../../config/models.json" with { type: "json" };
 
 export const config = models;
@@ -18,19 +20,58 @@ const PRICES_INR: Record<string, [number, number]> = {
   "kimi-k3.1-pro": [25 / 1e6, 105 / 1e6],
   "sarvam-prism": [1 / 1e6, 3 / 1e6],
 };
+// The day rolls over in SPEND_TZ (default IST), and the running total is saved to
+// SPEND_FILE so a restart doesn't reset it. One process only: with several
+// instances, move this to Postgres/Redis.
+const SPEND_TZ = process.env.SPEND_TZ ?? "Asia/Kolkata";
+const SPEND_FILE = process.env.SPEND_FILE ?? "data/spend.json";
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: SPEND_TZ }); // YYYY-MM-DD
+
+let spendDay = today();
 let spendToday = 0;
-const dayKey = new Date().toISOString().slice(0, 10);
+try {
+  if (existsSync(SPEND_FILE)) {
+    const saved = JSON.parse(readFileSync(SPEND_FILE, "utf8"));
+    if (saved.day === spendDay && Number.isFinite(saved.spentInr)) spendToday = saved.spentInr;
+  }
+} catch {
+  console.warn(`[spend] could not read ${SPEND_FILE}; starting from ₹0`);
+}
+
+function rollover() {
+  const d = today();
+  if (d !== spendDay) {
+    spendDay = d; // update the key too, otherwise every later call resets the total
+    spendToday = 0;
+  }
+}
+
+function addSpend(inr: number, label: string) {
+  rollover();
+  spendToday += inr;
+  console.log(`[spend] ${label} +₹${inr.toFixed(4)} (today ₹${spendToday.toFixed(2)})`);
+  try {
+    mkdirSync(SPEND_FILE.replace(/[\\/][^\\/]*$/, "") || ".", { recursive: true });
+    writeFileSync(SPEND_FILE, JSON.stringify({ day: spendDay, spentInr: spendToday }));
+  } catch {
+    console.warn(`[spend] could not write ${SPEND_FILE}`);
+  }
+}
+
+/** Refuses new paid calls once today's spend reaches the limit (can overshoot by at most one call). */
 export function spendGuard() {
-  if (new Date().toISOString().slice(0, 10) !== dayKey) spendToday = 0;
+  rollover();
   const limit = Number(process.env.DAILY_SPEND_LIMIT_INR ?? 50);
-  if (spendToday > limit) throw new Error("daily_spend_limit_reached");
+  if (spendToday >= limit) throw new Error("daily_spend_limit_reached");
 }
 export function recordLlmSpend(model: string, usage: any) {
   const p = PRICES_INR[model] ?? [10 / 1e6, 25 / 1e6];
-  spendToday += (usage?.prompt_tokens ?? 0) * p[0] + (usage?.completion_tokens ?? 0) * p[1];
-  console.log(`[spend] ${model} +₹${((usage?.prompt_tokens ?? 0) * p[0] + (usage?.completion_tokens ?? 0) * p[1]).toFixed(4)} (today ₹${spendToday.toFixed(2)})`);
+  addSpend((usage?.prompt_tokens ?? 0) * p[0] + (usage?.completion_tokens ?? 0) * p[1], model);
 }
-export const getSpend = () => ({ day: dayKey, spentInr: +spendToday.toFixed(2) });
+export const getSpend = () => {
+  rollover();
+  return { day: spendDay, spentInr: +spendToday.toFixed(2) };
+};
 
 async function call(path: string, body: any, method = "POST") {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -61,16 +102,38 @@ export async function chat(model: string, messages: ChatMessage[]): Promise<{ te
   return { text: data.choices[0].message.content, usage: data.usage };
 }
 
-/** Saaras v4 speech-to-text. mode: transcribe|translate|verbatim|translit|codemix. */
-export async function stt(audioBase64: string, mode = "codemix", languageCode?: string): Promise<string> {
+/** Max size of one voice clip. The REST endpoint takes at most 30 s; 30 s of browser Opus is well under this. */
+export const MAX_AUDIO_BYTES = 1.5 * 1024 * 1024;
+
+/**
+ * Saaras v4 speech-to-text. mode: transcribe|translate|verbatim|translit|codemix.
+ * The REST endpoint is multipart/form-data with the audio as a `file` part (≤30 s per request).
+ */
+export async function stt(
+  audio: Buffer,
+  mimeType = "audio/webm",
+  mode = "codemix",
+  languageCode?: string
+): Promise<string> {
   spendGuard();
-  const data = (await call("/speech-to-text", {
-    model: "saaras:v4",
-    audio: audioBase64,
-    mode,
-    ...(languageCode ? { language_code: languageCode } : {}),
-  })) as any;
-  spendToday += 0.49 * 0.5; // ~30s clip
+  if (audio.length === 0) throw new Error("stt_empty_audio");
+  if (audio.length > MAX_AUDIO_BYTES) throw new Error("stt_audio_too_large");
+  const ext = mimeType.includes("ogg") ? "ogg" : mimeType.includes("mp4") ? "m4a" : mimeType.includes("wav") ? "wav" : "webm";
+  const form = new FormData();
+  form.append("file", new Blob([new Uint8Array(audio)], { type: mimeType }), `clip.${ext}`);
+  form.append("model", "saaras:v4");
+  form.append("mode", mode);
+  if (languageCode) form.append("language_code", languageCode);
+
+  // No content-type header: fetch sets multipart/form-data with the boundary itself.
+  const res = await fetch(`${API_BASE}/speech-to-text`, {
+    method: "POST",
+    headers: { "api-subscription-key": KEY },
+    body: form,
+  });
+  if (!res.ok) throw new Error(`sarvam_stt_${res.status}`);
+  const data = (await res.json()) as any;
+  addSpend(0.49 * 0.5, "saaras:v4"); // clips are capped at 30 s, so this is the upper bound
   return data.transcript ?? "";
 }
 
@@ -85,7 +148,7 @@ export async function tts(text: string, speaker = "aparna_en_education", languag
     language_code: languageCode,
     output_audio_codec: "mp3",
   })) as any;
-  spendToday += (text.length / 1000) * 2;
+  addSpend((text.length / 1000) * 2, "bulbul:v4-flash");
   return data.audios.join("");
 }
 

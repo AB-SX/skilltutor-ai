@@ -1,6 +1,9 @@
+import "./env"; // must stay first: loads .env before anything reads process.env
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyMultipart from "@fastify/multipart";
+import fastifyRateLimit from "@fastify/rate-limit";
+import { timingSafeEqual } from "crypto";
 import path from "path";
 import { tutorRoutes } from "./routes/tutor";
 import { courseRoutes } from "./routes/courses";
@@ -12,6 +15,36 @@ const app = Fastify({
     redact: ["headers.api-subscription-key", "headers.authorization", "body.image", "body.audioBase64"],
   },
   bodyLimit: 15 * 1024 * 1024, // allow image/audio uploads
+  // Set TRUST_PROXY=1 behind Render/Fly/Railway so rate limits see the client IP, not the proxy's.
+  trustProxy: process.env.TRUST_PROXY === "1",
+});
+
+// ---- Basic auth (whole app: page, assets, API) ----
+// Until real accounts exist, this is what stops strangers spending your Sarvam credits.
+const AUTH_USER = process.env.BASIC_AUTH_USER;
+const AUTH_PASS = process.env.BASIC_AUTH_PASS;
+if (AUTH_USER && AUTH_PASS) {
+  const expected = Buffer.from(`Basic ${Buffer.from(`${AUTH_USER}:${AUTH_PASS}`).toString("base64")}`);
+  app.addHook("onRequest", async (req, reply) => {
+    const got = Buffer.from(req.headers.authorization ?? "");
+    if (got.length !== expected.length || !timingSafeEqual(got, expected)) {
+      return reply
+        .code(401)
+        .header("www-authenticate", 'Basic realm="SkillTutor AI", charset="UTF-8"')
+        .send({ error: "auth_required" });
+    }
+  });
+} else {
+  app.log.warn(
+    "BASIC_AUTH_USER/BASIC_AUTH_PASS not set: anyone who can reach this server can use it and spend your Sarvam credits. Set both before deploying."
+  );
+}
+
+// ---- Rate limiting (per IP). AI routes set a stricter limit of their own in routes/tutor.ts ----
+await app.register(fastifyRateLimit, {
+  global: true,
+  max: Number(process.env.RATE_LIMIT_PER_MIN ?? 120),
+  timeWindow: "1 minute",
 });
 
 await app.register(fastifyMultipart);

@@ -5,12 +5,18 @@ submissions with feedback, and AI-assembled tutoring videos. One **Sarvam AI** k
 
 ## Run
 
+Requires Node 20.12 or newer (`.env` is loaded with Node's built-in `process.loadEnvFile`).
+
 ```bash
 cp .env.example .env     # paste SARVAM_API_KEY (one key = all models)
 npm install
 npm run dev                # http://localhost:3000
 curl localhost:3000/api/health   # {"sarvam":"reachable", ...}
 ```
+
+Before deploying anywhere public, set `BASIC_AUTH_USER` and `BASIC_AUTH_PASS` (and `TRUST_PROXY=1` behind a
+hosting proxy). Without them the server is open, and anyone who finds it can spend your Sarvam credits.
+Per-IP rate limits and a daily ₹ spend limit apply either way (see `.env.example`).
 
 Open the web app: pick a skill → pick a lesson → chat / attach a photo / 🎙 voice (cooking) → submit for feedback.
 

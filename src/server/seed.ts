@@ -1,3 +1,5 @@
+import type { ChatMessage } from "./sarvam/client";
+
 export interface Lesson { id: string; title: string; videoUrl?: string }
 export interface Course { id: string; title: string; icon: string; submissionType: "text" | "image" | "voice"; lessons: Lesson[] }
 
@@ -18,6 +20,15 @@ export const courses: Course[] = [
     "Cooking for guests: timing a full meal"]) },
 ];
 
-// in-memory stores (swap for Postgres post-sprint)
-export const submissions: any[] = [];
-export const chatSessions: Record<string, any[]> = {};
+export interface Submission {
+  id: string;
+  sessionId: string;
+  skill: string;
+  lessonId: string;
+  feedback: string;
+  createdAt: string;
+}
+
+// in-memory stores (swap for Postgres post-sprint); both are size-capped in routes/tutor.ts
+export const submissions: Submission[] = [];
+export const chatSessions = new Map<string, ChatMessage[]>();
