@@ -4,8 +4,30 @@ import { existsSync, readdirSync, readFileSync, statSync } from "fs";
 import { execFileSync } from "child_process";
 import path from "path";
 
-export interface Segment { narration: string; onScreenText: string; visualCue?: string; durationSec?: number }
-export interface LessonScript { lessonId: string; skill?: string; title: string; segments: Segment[] }
+// ---- scenario (cartoon) vocabulary: the LLM must pick from these lists ----
+export const SPEAKERS = ["tutor", "learner"] as const;
+export const PHASES = ["situation", "question", "answer", "recap"] as const;
+export const POSES = ["idle", "explain", "point", "think", "thumbsup", "wave", "confused", "ask", "happy", "shrug"] as const;
+export const VISUALS = ["keyword", "question", "checklist", "compare", "thirds_grid", "leading_lines", "framing", "hook_timeline", "heat_dial"] as const;
+export type Speaker = (typeof SPEAKERS)[number];
+export type Pose = (typeof POSES)[number];
+export type Visual = (typeof VISUALS)[number];
+
+export interface Segment {
+  narration: string; // what is spoken (TTS text)
+  onScreenText: string; // short key point shown on screen
+  visualCue?: string; // slide style only
+  durationSec?: number;
+  // scenario style only
+  speaker?: Speaker;
+  phase?: (typeof PHASES)[number];
+  subtitle?: string; // on-screen caption of the spoken line (Roman-script Hinglish)
+  pose?: Pose;
+  visual?: Visual;
+  points?: string[]; // checklist items, or [wrong way, right way] for compare
+  level?: "low" | "medium" | "high"; // heat_dial
+}
+export interface LessonScript { lessonId: string; skill?: string; title: string; style: "slides" | "scenario"; segments: Segment[] }
 
 export const BUILD_ROOT = "build";
 export const lessonDir = (lessonId: string) => path.join(BUILD_ROOT, lessonId);
@@ -40,11 +62,27 @@ export function readScript(lessonId: string): LessonScript {
 export function validateScript(s: any, lessonId: string): LessonScript {
   if (!s || typeof s !== "object") throw new Error("script is not a JSON object");
   if (!Array.isArray(s.segments) || s.segments.length === 0) throw new Error("script has no segments");
+  const scenario = s.style === "scenario" || s.segments.some((seg: any) => seg?.speaker);
   s.segments.forEach((seg: any, i: number) => {
     if (typeof seg?.narration !== "string" || !seg.narration.trim()) throw new Error(`segment ${i + 1} has no narration`);
     if (typeof seg.onScreenText !== "string") seg.onScreenText = "";
+    if (!scenario) return;
+    // scenario fields: repair anything outside the allowed lists instead of failing the whole render
+    if (!SPEAKERS.includes(seg.speaker)) seg.speaker = i === 0 ? "learner" : "tutor";
+    if (!PHASES.includes(seg.phase)) seg.phase = "answer";
+    if (!POSES.includes(seg.pose)) seg.pose = seg.speaker === "tutor" ? "explain" : "idle";
+    if (!VISUALS.includes(seg.visual)) seg.visual = "keyword";
+    if (typeof seg.subtitle !== "string" || !seg.subtitle.trim()) seg.subtitle = seg.narration;
+    seg.points = Array.isArray(seg.points) ? seg.points.filter((p: any) => typeof p === "string" && p.trim()).slice(0, 4) : [];
+    if (!["low", "medium", "high"].includes(seg.level)) seg.level = "medium";
   });
-  return { lessonId, skill: s.skill, title: typeof s.title === "string" ? s.title : lessonId, segments: s.segments };
+  return {
+    lessonId,
+    skill: s.skill,
+    title: typeof s.title === "string" ? s.title : lessonId,
+    style: scenario ? "scenario" : "slides",
+    segments: s.segments,
+  };
 }
 
 export function fail(msg: string): never {

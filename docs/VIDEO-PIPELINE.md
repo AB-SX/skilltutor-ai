@@ -20,9 +20,24 @@ flowchart LR
 
 ## Step details
 
-Current implementation status: steps 1, 3 and 4 run end to end and produce `media/lessons/<lessonId>.mp4`
-(caption slides via ffmpeg; Remotion, stock clips and diagrams are not built yet). Review (step 2) is manual:
-edit `build/<lessonId>/script.json` before narrating. Dubbing (step 5) is not implemented yet.
+Current implementation status: steps 1, 3 and 4 run end to end and produce `media/lessons/<lessonId>.mp4`.
+Review (step 2) is manual: edit `build/<lessonId>/script.json` before narrating. Dubbing (step 5) is not implemented yet.
+
+### Cartoon scenario style (default: `video.style = "cartoon"`)
+
+- **Script**: the LLM writes 8–14 lines for two characters, tutor and learner, in four phases:
+  situation (the learner makes a common mistake) → question → answer (the tutor explains every key point) → recap.
+  Each line has `speaker`, `phase`, `narration` (Hinglish for the voice: Hindi in Devanagari, English in Latin script,
+  as Bulbul recommends), `subtitle` (the same line in Roman script for the screen), `onScreenText` (board heading),
+  `pose` and `visual`. Values outside the allowed lists are repaired, not fatal.
+- **Voices**: each character has its own Bulbul v4 Flash `_enhi_` persona (`video.characters` in `config/models.json`).
+- **Rendering** (`src/video/cartoon/`): original flat 2D characters drawn from vector shapes (`character.ts`),
+  a scene per skill: creator studio, outdoor shoot, kitchen (`scene.ts`), and a teaching board with animated
+  diagrams: question card, checklist, wrong-vs-right compare, rule-of-thirds grid, leading lines, framing,
+  hook timeline, heat dial. Mouths open with the loudness of the narration, characters blink, breathe and change
+  pose per line. Frames are drawn with `@napi-rs/canvas` and piped straight into ffmpeg (`render.ts`).
+- **Reviewing a script**: when you edit a line, edit both `narration` and `subtitle`; to change the drawing, pick another
+  `pose` (idle, explain, point, think, thumbsup, wave, confused, ask, happy, shrug) or `visual`.
 
 1. **Script generation** (`video/generate-script.ts`)
    - Input: curriculum spec (lesson goals, key points, common mistakes).

@@ -1,4 +1,6 @@
-// STEP 3 — assemble MP4: one designed caption slide per segment, timed to its narration, then concatenated.
+// STEP 3 — assemble MP4.
+//   scenario scripts (config video.style = "cartoon"): animated tutor + learner cartoon (src/video/cartoon/)
+//   slide scripts: one designed caption slide per segment, timed to its narration, then concatenated.
 // usage: npm run video:assemble -- <lessonId>      (requires ffmpeg + ffprobe on PATH)
 // output: media/lessons/<lessonId>.mp4, which the app links to that lesson automatically.
 //
@@ -35,6 +37,19 @@ for (let i = 0; i < n; i++) {
   if (!existsSync(path.join(dir, `narration-${String(i).padStart(2, "0")}.mp3`))) {
     fail(`Narration for segment ${i + 1} is missing. Run: npm run video:narrate -- ${lessonId}`);
   }
+}
+
+if (script.style === "scenario") {
+  const { renderCartoon } = await import("./cartoon/render");
+  const out = outputPath(lessonId);
+  console.log(`rendering cartoon scenario (${n} lines)…`);
+  try {
+    const r = await renderCartoon(script, dir, out);
+    console.log(`assembled ${out} (${r.seconds.toFixed(1)}s) — the app now plays it for lesson ${lessonId}`);
+  } catch (e: any) {
+    fail(`Cartoon render failed: ${e.message}`);
+  }
+  process.exit(0);
 }
 
 // clear clips and text files from an earlier run, so a shorter script can't pick up stale clips

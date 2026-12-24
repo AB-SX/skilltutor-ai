@@ -35,18 +35,29 @@ const vc = config.video as any;
 // remove narration from an earlier run so a shorter script can't leave stale segments behind
 for (const f of readdirSync(dir)) if (/^narration-\d+(-part\d+)?\.mp3$/.test(f)) rmSync(path.join(dir, f));
 
+// Scenario (cartoon) scripts: each character has its own voice and the lines are Hinglish
+// (Hindi in Devanagari + English in Latin script, as Bulbul recommends). Slide scripts: one English narrator.
+function voiceFor(speaker?: string): { speaker: string; lang: string } {
+  if (script.style === "scenario") {
+    const c = vc.characters?.[speaker ?? "tutor"] ?? vc.characters?.tutor;
+    return { speaker: c?.speaker ?? "shubh_enhi_ads", lang: vc.ttsLanguageCode ?? "hi-IN" };
+  }
+  return { speaker: vc.narrationSpeaker, lang: "en-IN" };
+}
+
 for (const [i, seg] of script.segments.entries()) {
   const n = String(i).padStart(2, "0");
+  const voice = voiceFor(seg.speaker);
   const out = path.join(dir, `narration-${n}.mp3`);
   const parts = chunk(seg.narration, MAX_TTS_CHARS);
   try {
     if (parts.length === 1) {
-      writeFileSync(out, Buffer.from(await tts(parts[0], vc.narrationSpeaker, "en-IN"), "base64"));
+      writeFileSync(out, Buffer.from(await tts(parts[0], voice.speaker, voice.lang), "base64"));
     } else {
       const files: string[] = [];
       for (const [p, text] of parts.entries()) {
         const f = path.join(dir, `narration-${n}-part${p}.mp3`);
-        writeFileSync(f, Buffer.from(await tts(text, vc.narrationSpeaker, "en-IN"), "base64"));
+        writeFileSync(f, Buffer.from(await tts(text, voice.speaker, voice.lang), "base64"));
         files.push(f);
       }
       // join the parts into one segment file

@@ -48,6 +48,10 @@ npm run video:narrate  -- ph-2                             # Bulbul narration pe
 npm run video:assemble -- ph-2                             # captioned slides + narration -> media/lessons/ph-2.mp4
 ```
 
-Videos are narrated caption slides (title, key point, progress bar), not animation.
-`video:dub` is not finished yet (see `src/video/dub.ts`).
+By default (`config/models.json` → `video.style: "cartoon"`) each lesson becomes an animated **scenario**:
+the learner (Rohan) runs into a common mistake, the tutor (Asha) explains the answer at a teaching board
+with animated diagrams, then they recap. Lines are Hinglish with two Bulbul voices; mouths move with the
+narration and Roman-script subtitles run along the bottom. A 1-minute video renders in about 15 seconds.
+Characters' names and voices are in `video.characters`; set `video.style` to `"slides"` for the plain
+caption-slide videos instead. `video:dub` is not finished yet (see `src/video/dub.ts`).
 

@@ -23,11 +23,26 @@
     }
   },
   "video": {
+    "style": "cartoon",
     "scriptModel": "sarvam-105b",
     "narrationModel": "bulbul:v4-flash",
+    "language": "hinglish",
+    "ttsLanguageCode": "hi-IN",
+    "characters": {
+      "tutor": {
+        "name": "Asha",
+        "speaker": "ishita_enhi_companion"
+      },
+      "learner": {
+        "name": "Rohan",
+        "speaker": "shubh_enhi_ads"
+      }
+    },
     "narrationSpeaker": "aparna_en_education",
     "dubbing": true,
-    "dubTargetLanguages": ["hi-IN"]
+    "dubTargetLanguages": [
+      "hi-IN"
+    ]
   },
   "shared": {
     "translateColloquial": "mayura:v1",
