@@ -22,8 +22,11 @@ Other errors: 400 for invalid input (`unknown_skill`, `unknown_lesson`, `invalid
 # Video pipeline
 
 ```bash
-npm run video:script -- docs/specs/sample-lesson.json   # sarvam-105b -> build/script.json
-npm run video:narrate                                    # bulbul:v4-flash -> build/narration-*.mp3
-npm run video:assemble                                    # ffmpeg slides+concat -> media/lessons/lesson.mp4
-npm run video:dub                                         # Sarvam Dubbing API -> hi-IN (+SRT)
+npm run video:script   -- docs/specs/sample-lesson.json   # sarvam-105b -> build/<lessonId>/script.json
+npm run video:narrate  -- <lessonId>                       # bulbul:v4-flash -> build/<lessonId>/narration-*.mp3
+npm run video:assemble -- <lessonId>                       # ffmpeg slides + concat -> media/lessons/<lessonId>.mp4
+npm run video:dub      -- <lessonId>                       # not implemented yet (upload/start missing)
 ```
+
+`lessonId` in the spec must match a lesson id in `src/server/seed.ts` (e.g. `ph-2`) for the app to link the video;
+`GET /api/courses/:id` returns `videoUrl` for each lesson whose MP4 exists.

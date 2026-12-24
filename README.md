@@ -39,5 +39,15 @@ Open the web app: pick a skill → pick a lesson → chat / attach a photo / �
 
 ## Video pipeline
 
-`npm run video:script` → `video:narrate` → `video:assemble` → `video:dub` (see `docs/API.md`).
+Needs ffmpeg (with ffprobe) on PATH. Each lesson is built in `build/<lessonId>/` and published as
+`media/lessons/<lessonId>.mp4`, which the app links to that lesson automatically.
+
+```bash
+npm run video:script   -- docs/specs/sample-lesson.json   # sarvam-105b -> build/ph-2/script.json  (review it!)
+npm run video:narrate  -- ph-2                             # Bulbul narration per segment
+npm run video:assemble -- ph-2                             # captioned slides + narration -> media/lessons/ph-2.mp4
+```
+
+Videos are narrated caption slides (title, key point, progress bar), not animation.
+`video:dub` is not finished yet (see `src/video/dub.ts`).
 
