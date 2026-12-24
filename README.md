@@ -13,7 +13,6 @@ curl localhost:3000/api/health   # {"sarvam":"reachable", ...}
 ```
 
 Open the web app: pick a skill → pick a lesson → chat / attach a photo / 🎙 voice (cooking) → submit for feedback.
-`/api/spend` shows today's ₹ burn; `DAILY_SPEND_LIMIT_INR` in `.env` hard-stops AI calls past the limit.
 
 ## Models used (all from `config/models.json`)
 
@@ -36,4 +35,3 @@ Open the web app: pick a skill → pick a lesson → chat / attach a photo / �
 
 `npm run video:script` → `video:narrate` → `video:assemble` → `video:dub` (see `docs/API.md`).
 
-MIT
