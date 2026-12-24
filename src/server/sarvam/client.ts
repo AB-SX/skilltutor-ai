@@ -79,8 +79,19 @@ async function call(path: string, body: any, method = "POST") {
     headers: { "content-type": "application/json", "api-subscription-key": KEY },
     body: method === "GET" ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`sarvam_${res.status}`);
+  if (!res.ok) throw new Error(`sarvam_${res.status}${await errorDetail(res)}`);
   return res.json();
+}
+
+/** Sarvam's own error message (e.g. an unknown speaker name), so failures say what to fix. */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as any;
+    const msg = body?.error?.message ?? body?.message ?? body?.detail;
+    return msg ? `: ${String(msg).slice(0, 300)}` : "";
+  } catch {
+    return "";
+  }
 }
 
 export interface ChatMessage {
@@ -131,7 +142,7 @@ export async function stt(
     headers: { "api-subscription-key": KEY },
     body: form,
   });
-  if (!res.ok) throw new Error(`sarvam_stt_${res.status}`);
+  if (!res.ok) throw new Error(`sarvam_stt_${res.status}${await errorDetail(res)}`);
   const data = (await res.json()) as any;
   addSpend(0.49 * 0.5, "saaras:v4"); // clips are capped at 30 s, so this is the upper bound
   return data.transcript ?? "";
