@@ -1,0 +1,23 @@
+{
+  "name": "skilltutor-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server/index.ts",
+    "start": "tsx src/server/index.ts",
+    "video:script": "tsx src/video/generate-script.ts",
+    "video:narrate": "tsx src/video/narrate.ts",
+    "video:assemble": "tsx src/video/assemble.ts",
+    "video:dub": "tsx src/video/dub.ts"
+  },
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "@fastify/static": "^8.0.0",
+    "@fastify/multipart": "^9.0.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0"
+  }
+}

@@ -1,0 +1,27 @@
+# Free deployment options for SkillTutor AI
+
+The app = one Node/Fastify server (API + static web client) + object storage for videos.
+Everything below has a usable free tier for a beta/demo.
+
+## Backend + web client (single service, easiest)
+| Platform | Free tier | Notes |
+|---|---|---|
+| **Render** | free web service (spins down after 15 min idle) | easiest: connect GitHub repo, env var SARVAM_API_KEY, auto HTTPS |
+| **Railway** | $5 free credit/month | good for always-on demo; add a tiny Postgres on same account |
+| **Fly.io** | 3 shared-cpu-1x 256MB VMs free | best for low-latency India (has Chennai region, `maa`) |
+| **Koyeb** | 1 free web service | simple, repo-connected deploys |
+| **Oracle Cloud (Always Free)** | 2 AMD VMs free forever | most generous Always Free tier; needs a VM + manual setup, region ap-mumbai-1 for India latency |
+
+## Frontend separately (if you split later)
+- **Vercel** / **Netlify** / **Cloudflare Pages** — free static hosting with GitHub integration; point API calls at the backend URL (CORS needed).
+
+## Database / storage
+- **Supabase** — free Postgres (500 MB) + storage (1 GB) + auth; replaces the in-memory seed for real users.
+- **Cloudflare R2** — free 10 GB/month object storage, zero egress fees (best for lesson videos; S3-compatible).
+- **Neon** — free serverless Postgres (0.5 GB).
+
+## Mobile app later
+- **Expo EAS** — free tier builds for iOS/Android from the same React codebase.
+
+## Recommended free stack for the beta
+Render (or Fly.io Chennai) for the Fastify server · Supabase free Postgres · Cloudflare R2 for videos · Vercel if you split the web client. Set SARVAM_API_KEY as a platform secret, never in the repo.

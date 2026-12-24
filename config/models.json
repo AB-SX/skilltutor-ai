@@ -1,0 +1,38 @@
+{
+  "skills": {
+    "contentCreation": {
+      "tutor": "sarvam-105b",
+      "deepCritique": "glm5.3",
+      "scorer": "sarvam-prism",
+      "tts": "bulbul:v4-flash",
+      "ttsSpeaker": "aparna_en_education"
+    },
+    "photography": {
+      "tutor": "glm5.3-flash",
+      "portfolioReview": "kimi-k3.1-pro",
+      "scorer": "sarvam-prism",
+      "tts": "bulbul:v4-flash",
+      "ttsSpeaker": "aparna_en_education"
+    },
+    "cooking": {
+      "tutor": "sarvam-105b-conversations",
+      "explainer": "sarvam-105b",
+      "stt": "saaras:v4",
+      "tts": "bulbul:v4-flash",
+      "ttsSpeaker": "meera_hi_education"
+    }
+  },
+  "video": {
+    "scriptModel": "sarvam-105b",
+    "narrationModel": "bulbul:v4-flash",
+    "narrationSpeaker": "aparna_en_education",
+    "dubbing": true,
+    "dubTargetLanguages": ["hi-IN"]
+  },
+  "shared": {
+    "translateColloquial": "mayura:v1",
+    "translateFormal": "sarvam-translate",
+    "embeddings": "embeddinggemma-2",
+    "vision": "sarvam-vision"
+  }
+}
