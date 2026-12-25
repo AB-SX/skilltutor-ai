@@ -45,6 +45,7 @@ await app.register(fastifyRateLimit, {
   global: true,
   max: Number(process.env.RATE_LIMIT_PER_MIN ?? 120),
   timeWindow: "1 minute",
+  allowList: (req) => /^\/(img|fonts)\/[\w.-]+$/.test(req.url), // page artwork: ~15 small files per load
 });
 
 await app.register(fastifyMultipart);

@@ -37,6 +37,12 @@ Open the web app: pick a skill → pick a lesson → chat / attach a photo / �
 `docs/DESIGN.md` (full design + 5-day sprint + ₹1,000 budget) · `docs/API.md` · `docs/VIDEO-PIPELINE.md` ·
 `docs/SPRINT-1000-CREDITS.md` · `docs/DEPLOY.md` (free hosting: Fly.io Chennai / Render / Railway / Oracle Always-Free, Supabase, Cloudflare R2) · `docs/CURRICULUM.md`
 
+## Web app
+
+`public/` is plain HTML, CSS and JavaScript (no build step). Its artwork in `public/img/` is drawn from the same
+characters and scenes as the videos; run `npm run ui:art` after changing `src/video/cartoon/character.ts` or `scene.ts`.
+Watched lessons are remembered in the browser only. Heading font: Baloo 2 (SIL Open Font License), self-hosted.
+
 ## Video pipeline
 
 Needs ffmpeg (with ffprobe) on PATH. Each lesson is built in `build/<lessonId>/` and published as

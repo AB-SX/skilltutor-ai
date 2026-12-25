@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "tsx watch src/server/index.ts",
     "start": "tsx src/server/index.ts",
+    "ui:art": "tsx src/video/cartoon/ui-art.ts",
     "video:status": "tsx src/video/batch.ts status",
     "video:scripts": "tsx src/video/batch.ts scripts",
     "video:render": "tsx src/video/batch.ts render",

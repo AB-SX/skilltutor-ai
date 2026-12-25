@@ -8,8 +8,9 @@ Base: `http://localhost:3000` (or deployed URL). The Sarvam key never leaves the
 | `/api/spend` | GET | — | `{day, spentInr}` — credit-burn meter |
 | `/api/courses` | GET | — | 3 skills with lesson counts |
 | `/api/courses/:id` | GET | — | full course with lessons |
-| `/api/tutor` | POST | `{skill, message, image?, lessonId?, sessionId?}` | text/image tutor chat; routes to the skill's model; `image` = `data:image/...;base64` URL (photography critique). With a `sessionId` the last 6 messages are kept as context |
-| `/api/tutor/voice` | POST | `{skill, audioBase64, mimeType?, lessonId?, sessionId?}` | Saaras STT (multipart upload, ≤30 s clip) → tutor LLM → Bulbul TTS; returns `{transcript, reply, audio}`. Food-safety questions get the fixed safety reply, as in typed chat |
+| `/api/tutor` | POST | `{skill, message, image?, lessonId?, sessionId?, host?}` | text/image tutor chat; routes to the skill's model; `image` = `data:image/...;base64` URL (photography critique). With a `sessionId` the last 6 messages are kept as context |
+| `/api/tutor/speak` | POST | `{sessionId, host?}` | Bulbul reads the session's latest reply aloud (first ~900 characters); returns `{audio}` (base64 MP3). `host` = `asha` (default) or `rohan`, with the voices in `config/models.json` → `video.voices` |
+| `/api/tutor/voice` | POST | `{skill, audioBase64, mimeType?, lessonId?, sessionId?, host?}` | Saaras STT (multipart upload, ≤30 s clip) → tutor LLM → Bulbul TTS; returns `{transcript, reply, audio}`. Food-safety questions get the fixed safety reply, as in typed chat |
 | `/api/submissions` | POST | `{skill, lessonId, sessionId, text?, image?}` | feedback on submitted work; `lessonId` must belong to the skill's course |
 | `/api/submissions?sessionId=` | GET | — | the caller's own recent submissions with feedback |
 
