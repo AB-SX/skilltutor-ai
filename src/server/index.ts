@@ -8,15 +8,15 @@ import path from "path";
 import { tutorRoutes } from "./routes/tutor";
 import { courseRoutes } from "./routes/courses";
 
-const app = Fastify({
+export const app = Fastify({
   logger: {
     level: "info",
     // security: never log API keys or learner photos
     redact: ["headers.api-subscription-key", "headers.authorization", "body.image", "body.audioBase64"],
   },
   bodyLimit: 15 * 1024 * 1024, // allow image/audio uploads
-  // Set TRUST_PROXY=1 behind Render/Fly/Railway so rate limits see the client IP, not the proxy's.
-  trustProxy: process.env.TRUST_PROXY === "1",
+  // Set TRUST_PROXY=1 behind Vercel/Render/Fly so rate limits see the client IP.
+  trustProxy: process.env.TRUST_PROXY === "1" || process.env.VERCEL === "1",
 });
 
 // ---- Basic auth (whole app: page, assets, API) ----
@@ -54,6 +54,9 @@ await app.register(fastifyStatic, { root: path.join(process.cwd(), "media"), pre
 await app.register(courseRoutes);
 await app.register(tutorRoutes);
 
-const port = Number(process.env.PORT ?? 3000);
-await app.listen({ port, host: "0.0.0.0" });
-console.log(`SkillTutor AI on http://localhost:${port}  (health: /api/health)`);
+// Local / Render / Fly: listen on a port. Vercel imports `app` and never reaches this.
+if (!process.env.VERCEL) {
+  const port = Number(process.env.PORT ?? 3000);
+  await app.listen({ port, host: "0.0.0.0" });
+  console.log(`SkillTutor AI on http://localhost:${port}  (health: /api/health)`);
+}
