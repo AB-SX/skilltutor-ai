@@ -1,0 +1,16 @@
+{
+  "skill": "cooking",
+  "lessonId": "ck-7",
+  "title": "Plating and presentation",
+  "keyPoints": [
+    "choose a plate with enough empty space around the food",
+    "place the main item first and build around it",
+    "use contrast in colour, texture and height",
+    "wipe the rim and garnish only with edible things that suit the dish"
+  ],
+  "commonMistakes": [
+    "overfilling the plate",
+    "adding inedible or unrelated garnish"
+  ],
+  "lengthMinutes": 3
+}

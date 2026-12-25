@@ -1,0 +1,16 @@
+{
+  "skill": "photography",
+  "lessonId": "ph-3",
+  "title": "Light: golden hour, direction, diffusion",
+  "keyPoints": [
+    "golden hour, just after sunrise or before sunset, gives soft warm light",
+    "front light shows detail, side light shows texture, back light makes a rim or silhouette",
+    "diffusion makes light softer, like a thin white curtain or cloud cover",
+    "a large light source close to the subject looks softer"
+  ],
+  "commonMistakes": [
+    "shooting portraits in harsh midday sun",
+    "never checking where the light is coming from"
+  ],
+  "lengthMinutes": 3
+}

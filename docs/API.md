@@ -22,6 +22,9 @@ Other errors: 400 for invalid input (`unknown_skill`, `unknown_lesson`, `invalid
 # Video pipeline
 
 ```bash
+npm run video:status                                      # per lesson: spec / script / narration / video
+npm run video:scripts  [-- <lessonId> ...]                # every missing script, then stop for review
+npm run video:render   [-- <lessonId> ...]                # narrate + assemble every scripted lesson without a video
 npm run video:script   -- docs/specs/sample-lesson.json   # sarvam-105b -> build/<lessonId>/script.json
 npm run video:narrate  -- <lessonId>                       # bulbul:v4-flash -> build/<lessonId>/narration-*.mp3
 npm run video:assemble -- <lessonId>                       # ffmpeg slides + concat -> media/lessons/<lessonId>.mp4

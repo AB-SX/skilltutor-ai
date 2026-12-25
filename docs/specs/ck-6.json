@@ -1,0 +1,16 @@
+{
+  "skill": "cooking",
+  "lessonId": "ck-6",
+  "title": "Sauces and gravies",
+  "keyPoints": [
+    "start with a flavour base and scrape up the browned bits with liquid",
+    "thicken by reducing, with a roux, or with a starch slurry",
+    "mix cornflour with cold water before adding it, to avoid lumps",
+    "lower the heat before adding curd or cream, and season at the end"
+  ],
+  "commonMistakes": [
+    "adding dry flour or cornflour straight into hot liquid",
+    "adding cold curd to a boiling gravy so it splits"
+  ],
+  "lengthMinutes": 3
+}

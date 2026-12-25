@@ -1,0 +1,16 @@
+{
+  "skill": "cooking",
+  "lessonId": "ck-5",
+  "title": "Baking basics: ratios matter",
+  "keyPoints": [
+    "weigh ingredients with a scale instead of guessing with cups",
+    "flour and eggs give structure; fat and sugar give tenderness",
+    "preheat the oven fully and use the tin size in the recipe",
+    "mix only until combined once flour is added to a cake batter"
+  ],
+  "commonMistakes": [
+    "swapping baking soda and baking powder one for one",
+    "opening the oven door early so the cake sinks"
+  ],
+  "lengthMinutes": 3
+}

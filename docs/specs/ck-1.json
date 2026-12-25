@@ -1,0 +1,16 @@
+{
+  "skill": "cooking",
+  "lessonId": "ck-1",
+  "title": "Knife skills and mise en place",
+  "keyPoints": [
+    "mise en place: read the recipe, then wash the vegetables, cut and measure before you turn on the heat",
+    "use the claw grip: fingertips tucked in, knuckles guiding the blade",
+    "put a damp cloth under the board so it does not slip",
+    "cut pieces to an even size so they cook at the same rate"
+  ],
+  "commonMistakes": [
+    "using a blunt knife, which slips more easily",
+    "using the same unwashed board for raw meat and salad"
+  ],
+  "lengthMinutes": 3
+}

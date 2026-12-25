@@ -48,6 +48,17 @@ npm run video:narrate  -- ph-2                             # Bulbul narration pe
 npm run video:assemble -- ph-2                             # captioned slides + narration -> media/lessons/ph-2.mp4
 ```
 
+To build every lesson that has no video yet (specs for all 24 lessons are in `docs/specs/`):
+
+```bash
+npm run video:status     # what each lesson still needs (free)
+npm run video:scripts    # write the missing scripts, then REVIEW build/<lessonId>/script.json
+npm run video:render     # narrate + assemble; add "-- ph-1 ck-2" to limit it to some lessons
+```
+
+Finished lessons are skipped, so re-run after an interruption or when `DAILY_SPEND_LIMIT_INR` stops it.
+`media/` is not in git: a deployed server needs the MP4s copied to its `media/lessons/` folder.
+
 By default (`config/models.json` → `video.style: "cartoon"`) each lesson becomes an animated **scenario**:
 a common mistake sets up a question, then Asha and Rohan take turns teaching the answer at a board with
 animated diagrams (each explains about half of the key points), and they recap together. `video:script`
