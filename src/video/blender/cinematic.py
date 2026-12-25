@@ -75,7 +75,11 @@ def tube(name,points,r,m):
     return o
 
 def parent(o,p):
-    w=o.matrix_world.copy();o.parent=p;o.matrix_world=w
+    # Evaluate pending location, rotation and scale before parenting.
+    bpy.context.view_layer.update()
+    o.parent=p
+    o.matrix_parent_inverse=p.matrix_world.inverted()
+    bpy.context.view_layer.update()
 
 def pivot(name,loc):
     o=bpy.data.objects.new(name,None);bpy.context.collection.objects.link(o);o.location=loc
