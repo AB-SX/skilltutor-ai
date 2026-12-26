@@ -1,8 +1,8 @@
 // Tutor orchestrator: per-skill Sarvam model routing, personas, image critique,
 // voice sessions (Saaras in -> LLM -> Bulbul out), submissions, health, spend.
 import { FastifyInstance, FastifyReply } from "fastify";
-import { chat, stt, tts, config, getSpend, MAX_AUDIO_BYTES, type ChatMessage } from "../sarvam/client";
-import { courses, submissions, chatSessions, type Lesson } from "../seed";
+import { chat, stt, tts, config, getSpend, MAX_AUDIO_BYTES, type ChatMessage } from "../sarvam/client.js";
+import { courses, submissions, chatSessions, type Lesson } from "../seed.js";
 
 const PERSONAS: Record<string, string> = {
   contentCreation:

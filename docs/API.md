@@ -33,4 +33,5 @@ npm run video:dub      -- <lessonId>                       # not implemented yet
 ```
 
 `lessonId` in the spec must match a lesson id in `src/server/seed.ts` (e.g. `ph-2`) for the app to link the video;
-`GET /api/courses/:id` returns `videoUrl` for each lesson whose MP4 exists.
+`GET /api/courses/:id` returns `videoUrl` for each lesson whose MP4 exists in `media/lessons/` or is listed in
+`config/videos.json` (written by `npm run video:upload [-- <lessonId> ...]`, which copies the MP4s to Vercel Blob).

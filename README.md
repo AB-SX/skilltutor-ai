@@ -63,7 +63,8 @@ npm run video:render     # narrate + assemble; add "-- ph-1 ck-2" to limit it to
 ```
 
 Finished lessons are skipped, so re-run after an interruption or when `DAILY_SPEND_LIMIT_INR` stops it.
-`media/` is not in git: a deployed server needs the MP4s copied to its `media/lessons/` folder.
+`media/` is not in git. For a deployed server, either run `npm run video:upload` (Vercel Blob; see `docs/DEPLOY.md`)
+and commit `config/videos.json`, or copy the MP4s to the server's `media/lessons/` folder, which is used first.
 
 By default (`config/models.json` → `video.style: "cartoon"`) each lesson becomes an animated **scenario**:
 a common mistake sets up a question, then Asha and Rohan take turns teaching the answer at a board with

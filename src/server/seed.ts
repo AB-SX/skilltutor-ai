@@ -1,4 +1,4 @@
-import type { ChatMessage } from "./sarvam/client";
+import type { ChatMessage } from "./sarvam/client.js";
 
 export interface Lesson { id: string; title: string; videoUrl?: string }
 export interface Course { id: string; title: string; icon: string; submissionType: "text" | "image" | "voice"; lessons: Lesson[] }

@@ -1,11 +1,15 @@
 import { FastifyInstance } from "fastify";
 import { existsSync } from "fs";
 import path from "path";
-import { courses } from "../seed";
+import { courses } from "../seed.js";
+import hostedVideos from "../../../config/videos.json" with { type: "json" };
 
-// A lesson has a video once the pipeline has written media/lessons/<lessonId>.mp4.
-const videoUrl = (lessonId: string) =>
-  existsSync(path.join(process.cwd(), "media", "lessons", `${lessonId}.mp4`)) ? `/media/lessons/${lessonId}.mp4` : undefined;
+// A lesson has a video once the pipeline has written media/lessons/<lessonId>.mp4. Servers without that
+// folder (Vercel) use the hosted copy, whose address `npm run video:upload` saves in config/videos.json.
+const videoUrl = (lessonId: string): string | undefined =>
+  existsSync(path.join(process.cwd(), "media", "lessons", `${lessonId}.mp4`))
+    ? `/media/lessons/${lessonId}.mp4`
+    : (hostedVideos as Record<string, string>)[lessonId];
 
 export async function courseRoutes(app: FastifyInstance) {
   app.get("/api/courses", async () =>
