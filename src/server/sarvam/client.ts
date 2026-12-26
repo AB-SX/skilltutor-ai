@@ -1,7 +1,7 @@
 // Sarvam AI client — one key (SARVAM_API_KEY) covers every model below.
 // LLMs: Token Factory, OpenAI-compatible POST {LLM_BASE}/chat/completions
 // Speech/translate/dub: REST on {API_BASE}. Docs: https://docs.sarvam.ai
-import "../env";
+import "../env.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import models from "../../../config/models.json" with { type: "json" };
 

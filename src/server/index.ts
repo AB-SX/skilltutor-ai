@@ -1,12 +1,12 @@
-import "./env"; // must stay first: loads .env before anything reads process.env
+import "./env.js"; // must stay first: loads .env before anything reads process.env
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import fastifyMultipart from "@fastify/multipart";
 import fastifyRateLimit from "@fastify/rate-limit";
 import { timingSafeEqual } from "crypto";
 import path from "path";
-import { tutorRoutes } from "./routes/tutor";
-import { courseRoutes } from "./routes/courses";
+import { tutorRoutes } from "./routes/tutor.js";
+import { courseRoutes } from "./routes/courses.js";
 
 export const app = Fastify({
   logger: {
