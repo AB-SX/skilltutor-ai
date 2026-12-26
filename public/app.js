@@ -1,9 +1,11 @@
-// Random per-tab id: owns this tab's chat history and submissions on the server.
+// A per-tab ID owns submissions; a fresh chat ID isolates each course conversation.
 function newSessionId() {
   if (crypto.randomUUID) return crypto.randomUUID(); // secure contexts (https, localhost)
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
+const submissionSessionId = newSessionId();
 let skill = null, lessonId = null, pendingImage = null, sessionId = newSessionId();
+let selectingCourse = false;
 const $ = (id) => document.getElementById(id);
 const MAX_RECORDING_MS = 30000; // Saaras REST accepts at most 30 s per clip
 
@@ -93,12 +95,27 @@ function drawSkills() {
 }
 
 async function selectCourse(id, scroll = false) {
+  // Don't let a late course fetch or tutor reply overwrite a newer selection.
+  if (selectingCourse || $("send").disabled) return;
+  selectingCourse = true;
   let c;
   try {
     const r = await fetch(`/api/courses/${encodeURIComponent(id)}`);
     if (!r.ok) throw new Error();
     c = await r.json();
   } catch { setStatus("Lessons couldn't be loaded. Refresh the page to try again."); return; }
+  finally { selectingCourse = false; }
+  if (skill !== id) {
+    // Start a clean conversation for the new skill, including a new server-side chat ID.
+    // Keep the submission ID separate so course switching doesn't change work ownership.
+    sessionId = newSessionId();
+    stopSpeaking();
+    stopRecording();
+    $("chat").replaceChildren();
+    $("msg").value = "";
+    clearImage();
+    setStatus("");
+  }
   skill = id; course = c;
   save("skilltutor.skill", id);
   document.body.dataset.skill = id;
@@ -108,7 +125,6 @@ async function selectCourse(id, scroll = false) {
   $("set").src = `/img/scene-${id}.webp`;
   greet();
   $("msg").placeholder = SKILLS[id].placeholder;
-  if (id !== "cooking") stopRecording();
   $("mic").hidden = id !== "cooking"; // only the cooking tutor has a voice session
   $("chips").replaceChildren(...SKILLS[id].chips.map((text) => {
     const b = el("button", { type: "button", textContent: text.trim() });
@@ -326,7 +342,7 @@ setHost(host);
 
 /** Shows the character typing and locks the buttons while a request runs. Returns a function that ends it. */
 function busy(text) {
-  const controls = [$("send"), $("submit"), $("mic"), ...document.querySelectorAll(".face")];
+  const controls = [$("send"), $("submit"), $("mic"), ...document.querySelectorAll(".face, .skill")];
   stopSpeaking();
   const t = el("div", { className: `msg typing by-${host}` }, [el("img", { src: `/img/${host}-face.webp`, alt: "" }), el("div", {}, [el("i"), el("i"), el("i")])]);
   $("chat").appendChild(t); $("chat").scrollTop = $("chat").scrollHeight;
@@ -341,14 +357,16 @@ $("file").onchange = (e) => {
   const f = e.target.files[0]; if (!f) return;
   if (f.size > MAX_IMAGE_BYTES) { clearImage(); setStatus(MAX_IMAGE_NOTE); return; }
   const reader = new FileReader();
-  reader.onload = () => { pendingImage = reader.result; $("thumb").src = pendingImage; $("attach").hidden = false; setStatus(""); };
-  reader.onerror = () => { clearImage(); setStatus("That photo couldn't be read. Try another one."); };
+  const selectedSession = sessionId;
+  const stillSelected = () => selectedSession === sessionId && $("file").files[0] === f;
+  reader.onload = () => { if (!stillSelected()) return; pendingImage = reader.result; $("thumb").src = pendingImage; $("attach").hidden = false; setStatus(""); };
+  reader.onerror = () => { if (!stillSelected()) return; clearImage(); setStatus("That photo couldn't be read. Try another one."); };
   reader.readAsDataURL(f);
 };
 
 $("send").onclick = async () => {
   const message = $("msg").value.trim();
-  if ($("send").disabled) return;
+  if (selectingCourse || $("send").disabled) return;
   if (!skill) { setStatus("Pick a skill first."); return; }
   if (!message) { setStatus(pendingImage ? "Add a question about your photo, then send." : "Type a question first."); $("msg").focus(); return; }
   if ($("aloud").checked) unlockAudio(); // must happen during the click itself
@@ -367,12 +385,13 @@ $("msg").onkeydown = (e) => {
 };
 
 $("submit").onclick = async () => {
+  if (selectingCourse || $("submit").disabled) return;
   if (!skill || !lessonId) { setStatus("Pick a skill and a lesson first."); return; }
   const text = $("msg").value.trim();
   if (!text && !pendingImage) { setStatus(ERRORS.empty_submission); $("msg").focus(); return; }
   const title = current().title;
   const done = busy(`${NAMES[host]} is looking at your work`);
-  const d = await post("/api/submissions", { skill, lessonId, text, image: pendingImage, sessionId });
+  const d = await post("/api/submissions", { skill, lessonId, text, image: pendingImage, sessionId: submissionSessionId });
   done();
   if (d.error) { setStatus(d.error); return; }
   $("msg").value = ""; clearImage();
@@ -382,32 +401,40 @@ $("submit").onclick = async () => {
 };
 
 // Voice: record -> /api/tutor/voice -> play Bulbul reply
-let recorder = null, chunks = [], stopTimer = null;
+let recorder = null, stopTimer = null;
 function stopRecording() {
   clearTimeout(stopTimer);
   if (recorder && recorder.state !== "inactive") recorder.stop();
   recorder = null; $("mic").textContent = "Speak"; $("mic").classList.remove("rec");
 }
 $("mic").onclick = async () => {
+  if (selectingCourse || $("mic").disabled) return;
   if (recorder) { stopRecording(); return; }
-  if (!skill) return;
+  if (skill !== "cooking") return;
+  const asked = { skill, lessonId, sessionId, host };
   unlockAudio(); stopSpeaking(); // so the answer can be heard, and the mic doesn't record the last one
   $("vid").pause();
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch { setStatus("The microphone is off. Allow the microphone in your browser, then tap Speak again."); return; }
-  chunks = [];
-  const asked = { skill, lessonId }; // the lesson may change while recording
+  // Microphone permission can resolve after the learner has switched courses.
+  if (asked.sessionId !== sessionId || selectingCourse || $("mic").disabled || recorder) {
+    stream.getTracks().forEach((t) => t.stop());
+    return;
+  }
+  const chunks = [];
   recorder = new MediaRecorder(stream);
   const mimeType = recorder.mimeType || "audio/webm";
   recorder.ondataavailable = (e) => chunks.push(e.data);
   recorder.onstop = async () => {
     stream.getTracks().forEach((t) => t.stop()); // release the mic
+    if (asked.sessionId !== sessionId || selectingCourse) return; // discard recordings from an old course
     const blob = new Blob(chunks, { type: mimeType });
     const buf = new Uint8Array(await blob.arrayBuffer());
     let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
-    const done = busy(`${NAMES[host]} is listening`);
-    const d = await post("/api/tutor/voice", { ...asked, audioBase64: btoa(bin), mimeType, sessionId, host });
+    if (asked.sessionId !== sessionId || selectingCourse || $("mic").disabled) return;
+    const done = busy(`${NAMES[asked.host]} is listening`);
+    const d = await post("/api/tutor/voice", { ...asked, audioBase64: btoa(bin), mimeType });
     done();
     if (d.error) { setStatus(d.error); return; }
     if (d.transcript) addMsg("user", d.transcript);

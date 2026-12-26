@@ -45,17 +45,18 @@ function findLesson(course: { lessons: Lesson[] }, lessonId: unknown): Lesson | 
 
 const lessonContext = (lesson?: Lesson) => (lesson ? `Current lesson: "${lesson.title}".` : "General session.");
 
-/** Returns the stored history for a session (null if no valid id: the turn is then stateless). */
-function sessionHistory(sessionId: unknown): ChatMessage[] | null {
+/** Scope history to both the skill and session so a previous tutor never supplies another skill's context. */
+function sessionHistory(sessionId: unknown, skill: string): ChatMessage[] | null {
   if (typeof sessionId !== "string" || !SESSION_RE.test(sessionId)) return null;
-  let store = chatSessions.get(sessionId);
+  const key = `${skill}:${sessionId}`;
+  let store = chatSessions.get(key);
   if (store) {
-    chatSessions.delete(sessionId); // move to the end: most recently used
+    chatSessions.delete(key); // move to the end: most recently used
   } else {
     store = [];
     if (chatSessions.size >= MAX_SESSIONS) chatSessions.delete(chatSessions.keys().next().value!); // evict oldest
   }
-  chatSessions.set(sessionId, store);
+  chatSessions.set(key, store);
   return store;
 }
 
@@ -161,7 +162,7 @@ export async function tutorRoutes(app: FastifyInstance) {
       }
 
       try {
-        const store = sessionHistory(sessionId);
+        const store = sessionHistory(sessionId, found.skill);
         const content: ChatMessage["content"] = image
           ? [{ type: "text", text: message }, { type: "image_url", image_url: { url: image } }]
           : message;
@@ -213,7 +214,7 @@ export async function tutorRoutes(app: FastifyInstance) {
         const transcript = await stt(audio, AUDIO_MIME_RE.test(mime) ? mime : "audio/webm", "codemix");
         if (!transcript.trim()) return { transcript: "", reply: "Sorry, I didn't catch that. Could you say it again?", audio: null };
 
-        const store = sessionHistory(sessionId);
+        const store = sessionHistory(sessionId, found.skill);
         let text: string;
         if (isFoodSafetyQuestion(found.skill, transcript)) {
           text = FOOD_SAFETY_REPLY; // same gate as typed chat; no LLM call
