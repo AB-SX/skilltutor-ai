@@ -78,3 +78,8 @@ A 1-minute video renders in about 15 seconds.
 Characters' names are in `video.characters`; set `video.style` to `"slides"` for the plain
 caption-slide videos instead. `video:dub` is not finished yet (see `src/video/dub.ts`).
 
+## AI-assisted development
+
+AI tools helped write parts of this project, including code and documentation. The lesson scripts were drafted with
+Sarvam AI models, and the voices in the videos and the app are computer-generated (Sarvam Bulbul).
+The tutor's answers are also written by AI and can be wrong, so check anything important, especially food safety.
