@@ -33,6 +33,10 @@ header { display:flex; justify-content:space-between; align-items:center; gap:12
 .logo img { width:42px; height:42px; border-radius:50%; background:#cdeee8; border:3px solid #fff; }
 .logo img + img { background:#ffe3c7; margin:0 10px 0 -12px; }
 #spend { font-size:13px; color:var(--soft); text-align:right; }
+#install { flex:none; margin-left:auto; }
+#iosInstall { max-width:min(420px,92vw); padding:24px; border:0; border-radius:20px; color:var(--ink); }
+#iosInstall::backdrop { background:rgb(0 0 0/.5); }
+#iosInstall ol { margin:14px 0 20px; padding-left:22px; display:grid; gap:8px; }
 
 /* ---- skills ---- */
 .pick { padding-block:12px 28px; }
@@ -137,6 +141,7 @@ textarea { display:block; width:100%; border:0; padding:6px; font:inherit; color
   .skill span { left:0; right:0; bottom:0; border-radius:0; } .skill small { display:none; }
 }
 @media (max-width:640px) {
+  #install:not([hidden]) ~ #spend { display:none; }
   .skills { gap:10px; }
   .skill { height:158px; border-radius:16px; }
   .skill span { padding:6px 8px; }

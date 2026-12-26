@@ -41,6 +41,8 @@ Open the web app: pick a skill → pick a lesson → chat / attach a photo / �
 
 `public/` is plain HTML, CSS and JavaScript (no build step). Its artwork in `public/img/` is drawn from the same
 characters and scenes as the videos; run `npm run ui:art` after changing `src/video/cartoon/character.ts` or `scene.ts`.
+The site can be installed as an app (`public/manifest.webmanifest`, icons `public/img/app-*.png`): use the **Install app**
+button, or Share → Add to Home Screen on iPhone. It still needs an internet connection.
 Watched lessons are remembered in the browser only. Heading font: Baloo 2 (SIL Open Font License), self-hosted.
 
 ## Video pipeline

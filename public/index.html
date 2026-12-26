@@ -5,12 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SkillTutor AI</title>
 <link rel="icon" href="/img/asha-face.webp" />
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+<link rel="apple-touch-icon" href="/img/app-180.png" />
+<meta name="apple-mobile-web-app-title" content="SkillTutor" />
+<meta name="theme-color" content="#ffffff" />
 <link rel="preload" href="/fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/style.css" />
 </head>
 <body data-skill="contentCreation">
 <header>
   <a class="logo" href="/"><img src="/img/asha-face.webp" alt="" /><img src="/img/rohan-face.webp" alt="" />SkillTutor AI</a>
+  <button type="button" id="install" class="btn go" hidden>Install app</button>
   <span id="spend"></span>
 </header>
 
@@ -87,6 +92,15 @@
     <div class="wrap"><h2>Your feedback</h2><div id="subs"></div></div>
   </section>
 </main>
+<dialog id="iosInstall" aria-labelledby="iosTitle">
+  <h2 id="iosTitle">Install SkillTutor on your iPhone or iPad</h2>
+  <ol>
+    <li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li>
+    <li>Choose <b>Add to Home Screen</b>.</li>
+    <li>Tap <b>Add</b>.</li>
+  </ol>
+  <form method="dialog"><button class="btn">Got it</button></form>
+</dialog>
 <script src="/app.js"></script>
 </body>
 </html>
