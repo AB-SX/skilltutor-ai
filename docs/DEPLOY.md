@@ -12,6 +12,25 @@ Everything below has a usable free tier for a beta/demo.
 | **Koyeb** | 1 free web service | simple, repo-connected deploys |
 | **Oracle Cloud (Always Free)** | 2 AMD VMs free forever | most generous Always Free tier; needs a VM + manual setup, region ap-mumbai-1 for India latency |
 
+## Vercel (web client, API and videos)
+`vercel.json` and `api/index.ts` run the Fastify server as a Vercel Function. The lesson videos go to Vercel Blob.
+
+1. Import the GitHub repo at vercel.com/new. Under Environment Variables add `SARVAM_API_KEY`, `BASIC_AUTH_USER`,
+   `BASIC_AUTH_PASS` and `DAILY_SPEND_LIMIT_INR`.
+2. In the Vercel dashboard open Storage and create a **Blob** store with **Public** access (this can't be changed later).
+3. Connect the store to the project and tick **Add a read-write token env var to this connection**. Copy
+   `BLOB_READ_WRITE_TOKEN` into your local `.env`. Never commit it.
+4. Run `npm run video:upload`, then commit `config/videos.json` and push. Repeat after re-rendering a video.
+   For a different store, reset `config/videos.json` to `{}` first.
+
+Good to know:
+- Anyone who has a video's address can watch it. Basic auth covers the API, not the page files or the videos.
+- The free Hobby plan includes 1 GB of Blob storage and 10 GB of video traffic a month (about 2,700 full lesson views).
+  Above that, Blob is blocked for 30 days rather than billed.
+- **The daily spend limit is weaker on Vercel**: the total can't be saved to disk, so each server instance counts from
+  zero. Chat memory and submissions are also per instance. Always set basic auth, and move these to a database before
+  opening the app to the public.
+
 ## Frontend separately (if you split later)
 - **Vercel** / **Netlify** / **Cloudflare Pages** — free static hosting with GitHub integration; point API calls at the backend URL (CORS needed).
 

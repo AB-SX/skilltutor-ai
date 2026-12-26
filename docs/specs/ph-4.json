@@ -1,0 +1,16 @@
+{
+  "skill": "photography",
+  "lessonId": "ph-4",
+  "title": "Lenses and focal lengths",
+  "keyPoints": [
+    "a short focal length sees wide, a long focal length sees narrow",
+    "on full frame about 24mm is wide, 50mm is normal and 85mm suits portraits",
+    "perspective depends on your distance from the subject, not on the lens itself",
+    "a smaller sensor gives a tighter view with the same lens"
+  ],
+  "commonMistakes": [
+    "shooting a face very close with a wide lens, which exaggerates the nose",
+    "zooming in when walking closer would tell a better story"
+  ],
+  "lengthMinutes": 3
+}

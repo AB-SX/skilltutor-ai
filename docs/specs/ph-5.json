@@ -1,0 +1,16 @@
+{
+  "skill": "photography",
+  "lessonId": "ph-5",
+  "title": "Depth of field and bokeh",
+  "keyPoints": [
+    "depth of field is the range that looks acceptably sharp",
+    "a wider aperture, meaning a lower f-number, makes it shallower",
+    "getting closer to the subject or using a longer lens also blurs the background more",
+    "bokeh is the quality of the blur; keep the background far behind the subject"
+  ],
+  "commonMistakes": [
+    "focusing on the nose or ear instead of the nearest eye",
+    "using a very wide aperture for a group, so some faces are soft"
+  ],
+  "lengthMinutes": 3
+}

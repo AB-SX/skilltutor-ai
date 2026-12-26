@@ -9,6 +9,11 @@
   "scripts": {
     "dev": "tsx watch src/server/index.ts",
     "start": "tsx src/server/index.ts",
+    "ui:art": "tsx src/video/cartoon/ui-art.ts",
+    "video:status": "tsx src/video/batch.ts status",
+    "video:scripts": "tsx src/video/batch.ts scripts",
+    "video:render": "tsx src/video/batch.ts render",
+    "video:upload": "tsx src/video/upload.ts",
     "video:script": "tsx src/video/generate-script.ts",
     "video:narrate": "tsx src/video/narrate.ts",
     "video:assemble": "tsx src/video/assemble.ts",
@@ -23,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@vercel/blob": "^3.0.1",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0"
   }

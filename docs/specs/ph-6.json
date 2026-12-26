@@ -1,0 +1,16 @@
+{
+  "skill": "photography",
+  "lessonId": "ph-6",
+  "title": "Editing fundamentals",
+  "keyPoints": [
+    "crop and straighten first",
+    "set exposure and contrast, then recover highlights and shadows",
+    "correct white balance before adding a colour style",
+    "edit a copy or use a non-destructive editor, and compare with the original"
+  ],
+  "commonMistakes": [
+    "pushing saturation and clarity too far",
+    "trying to rescue a badly blurred photo with editing"
+  ],
+  "lengthMinutes": 3
+}

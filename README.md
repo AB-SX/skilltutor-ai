@@ -37,6 +37,14 @@ Open the web app: pick a skill → pick a lesson → chat / attach a photo / �
 `docs/DESIGN.md` (full design + 5-day sprint + ₹1,000 budget) · `docs/API.md` · `docs/VIDEO-PIPELINE.md` ·
 `docs/SPRINT-1000-CREDITS.md` · `docs/DEPLOY.md` (free hosting: Fly.io Chennai / Render / Railway / Oracle Always-Free, Supabase, Cloudflare R2) · `docs/CURRICULUM.md`
 
+## Web app
+
+`public/` is plain HTML, CSS and JavaScript (no build step). Its artwork in `public/img/` is drawn from the same
+characters and scenes as the videos; run `npm run ui:art` after changing `src/video/cartoon/character.ts` or `scene.ts`.
+The site can be installed as an app (`public/manifest.webmanifest`, icons `public/img/app-*.png`): use the **Install app**
+button, or Share → Add to Home Screen on iPhone. It still needs an internet connection.
+Watched lessons are remembered in the browser only. Heading font: Baloo 2 (SIL Open Font License), self-hosted.
+
 ## Video pipeline
 
 Needs ffmpeg (with ffprobe) on PATH. Each lesson is built in `build/<lessonId>/` and published as
@@ -47,6 +55,18 @@ npm run video:script   -- docs/specs/sample-lesson.json   # sarvam-105b -> build
 npm run video:narrate  -- ph-2                             # Bulbul narration per segment
 npm run video:assemble -- ph-2                             # captioned slides + narration -> media/lessons/ph-2.mp4
 ```
+
+To build every lesson that has no video yet (specs for all 24 lessons are in `docs/specs/`):
+
+```bash
+npm run video:status     # what each lesson still needs (free)
+npm run video:scripts    # write the missing scripts, then REVIEW build/<lessonId>/script.json
+npm run video:render     # narrate + assemble; add "-- ph-1 ck-2" to limit it to some lessons
+```
+
+Finished lessons are skipped, so re-run after an interruption or when `DAILY_SPEND_LIMIT_INR` stops it.
+`media/` is not in git. For a deployed server, either run `npm run video:upload` (Vercel Blob; see `docs/DEPLOY.md`)
+and commit `config/videos.json`, or copy the MP4s to the server's `media/lessons/` folder, which is used first.
 
 By default (`config/models.json` → `video.style: "cartoon"`) each lesson becomes an animated **scenario**:
 a common mistake sets up a question, then Asha and Rohan take turns teaching the answer at a board with

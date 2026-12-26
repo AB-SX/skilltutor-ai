@@ -4,57 +4,103 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SkillTutor AI</title>
-<style>
-  :root { --border:#1a1a1a; --blue:#5b7cfa; --muted:#8a8a8a; }
-  * { box-sizing:border-box; font-family:system-ui,sans-serif; }
-  body { margin:0; background:#f6f6f4; color:#111; }
-  header { padding:14px 24px; border-bottom:2px solid var(--border); background:#fff; font-weight:800; display:flex; justify-content:space-between; align-items:center; }
-  #spend { font-size:12px; color:var(--muted); }
-  main { max-width:900px; margin:20px auto; padding:0 16px; display:grid; gap:14px; }
-  .card { background:#fff; border:2px solid var(--border); border-radius:14px; padding:16px; }
-  .icon { width:44px; height:44px; background:var(--blue); border:2px solid var(--border); border-radius:10px; display:inline-flex; align-items:center; justify-content:center; font-size:22px; margin-right:10px; vertical-align:middle; }
-  .label { color:var(--muted); font-size:11px; letter-spacing:.12em; text-transform:uppercase; margin-bottom:8px; }
-  .skills { display:flex; gap:12px; flex-wrap:wrap; }
-  .skill { cursor:pointer; flex:1; min-width:170px; }
-  .skill.active { outline:3px solid var(--blue); }
-  .lesson { padding:8px 0; border-bottom:1px solid #eee; display:flex; justify-content:space-between; gap:8px; }
-  .lesson.active { background:#eef1ff; }
-  textarea { width:100%; border:2px solid var(--border); border-radius:10px; padding:10px; font-size:14px; }
-  button { background:var(--blue); color:#fff; border:2px solid var(--border); border-radius:10px; padding:9px 14px; font-weight:600; cursor:pointer; }
-  button.ghost { background:#fff; color:#111; }
-  #chat { min-height:100px; max-height:340px; overflow:auto; }
-  .msg { margin:8px 0; padding:10px 12px; border-radius:10px; }
-  .msg.user { background:#eef1ff; }
-  .msg.tutor { background:#f0f0f0; white-space:pre-wrap; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  video { width:100%; border-radius:10px; border:2px solid var(--border); background:#000; }
-</style>
+<link rel="icon" href="/img/asha-face.webp" />
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+<link rel="apple-touch-icon" href="/img/app-180.png" />
+<meta name="apple-mobile-web-app-title" content="SkillTutor" />
+<meta name="theme-color" content="#ffffff" />
+<link rel="preload" href="/fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="/style.css" />
 </head>
-<body>
-<header>SkillTutor AI <span id="spend"></span></header>
+<body data-skill="contentCreation">
+<header>
+  <a class="logo" href="/"><img src="/img/asha-face.webp" alt="" /><img src="/img/rohan-face.webp" alt="" />SkillTutor AI</a>
+  <button type="button" id="install" class="btn go" hidden>Install app</button>
+  <span id="spend"></span>
+</header>
+
 <main>
-  <section class="card"><div class="label">1 · Pick a skill</div><div class="skills" id="skills"></div></section>
-  <section class="card" id="courseCard" hidden>
-    <div class="label">2 · Lessons</div><div id="lessons"></div>
-    <div id="player" style="margin-top:10px" hidden><video id="vid" controls></video></div>
+  <section class="pick">
+    <h1>What shall we learn today?</h1>
+    <div class="skills" id="skills"></div>
   </section>
-  <section class="card">
-    <div class="label">3 · Talk to your tutor</div>
-    <div id="chat"></div>
-    <div class="row" style="margin:8px 0">
-      <input type="file" id="file" accept="image/*" />
-      <span id="attach" class="label"></span>
-    </div>
-    <textarea id="msg" rows="3" placeholder="Paste a script, ask about a photo, or talk through a recipe..."></textarea>
-    <div class="row" style="margin-top:8px">
-      <button id="send">Send</button>
-      <button id="mic" class="ghost">🎙 Voice</button>
-      <button id="submit" class="ghost">Submit for feedback</button>
-      <span id="status" class="label"></span>
+
+  <section class="stage" id="courseCard" hidden>
+    <div class="wrap">
+      <div class="screen">
+        <video id="vid" controls playsinline hidden></video>
+        <!-- Shown before and after a lesson: the video's own set, with the lesson title on the board -->
+        <div class="poster" id="poster">
+          <img class="set" id="set" alt="" />
+          <img class="who rohan" id="rohan" src="/img/rohan-wave.webp" alt="Rohan" />
+          <img class="who asha" id="asha" src="/img/asha-wave.webp" alt="Asha" />
+          <div class="board">
+            <p id="boardKicker"></p>
+            <h2 id="boardTitle"></h2>
+            <div class="row" id="boardActions"></div>
+          </div>
+          <div id="confetti" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="playlist">
+        <div class="progress">
+          <h2 id="courseTitle"></h2>
+          <span id="progressText"></span>
+          <div class="bar"><i id="progressBar"></i></div>
+        </div>
+        <ol id="lessons"></ol>
+      </div>
     </div>
   </section>
-  <section class="card" id="subsCard" hidden><div class="label">Your feedback</div><div id="subs"></div></section>
+
+  <section class="talk">
+    <div class="wrap">
+      <div class="host">
+        <img id="hostImg" src="/img/asha-talk0.webp" alt="" />
+        <div>
+          <h2 id="hostTitle">Ask Asha</h2>
+          <div class="row" role="group" aria-label="Who answers">
+            <button type="button" class="face" data-host="asha"><img src="/img/asha-face.webp" alt="" />Asha</button>
+            <button type="button" class="face" data-host="rohan"><img src="/img/rohan-face.webp" alt="" />Rohan</button>
+          </div>
+          <label class="aloud"><input type="checkbox" id="aloud" /> Speak the answers</label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div id="chat" aria-live="polite"></div>
+        <div class="chips" id="chips"></div>
+        <div class="composer">
+          <textarea id="msg" rows="2" aria-label="Message to your tutor"></textarea>
+          <div class="attached" id="attach" hidden><img id="thumb" alt="Attached photo" /><button type="button" class="plain" id="unattach">Remove photo</button></div>
+          <div class="row">
+            <label class="btn quiet" for="file">Add photo</label>
+            <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
+            <button type="button" id="mic" class="btn quiet" hidden>Speak</button>
+            <span class="gap"></span>
+            <button type="button" id="submit" class="btn quiet">Get feedback on my work</button>
+            <button type="button" id="send" class="btn">Send</button>
+          </div>
+        </div>
+        <p id="status" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="feedback" id="subsCard" hidden>
+    <div class="wrap"><h2>Your feedback</h2><div id="subs"></div></div>
+  </section>
 </main>
+<dialog id="iosInstall" aria-labelledby="iosTitle">
+  <h2 id="iosTitle">Install SkillTutor on your iPhone or iPad</h2>
+  <ol>
+    <li>Tap the <b>Share</b> button in Safari (the square with an arrow).</li>
+    <li>Choose <b>Add to Home Screen</b>.</li>
+    <li>Tap <b>Add</b>.</li>
+  </ol>
+  <form method="dialog"><button class="btn">Got it</button></form>
+</dialog>
 <script src="/app.js"></script>
 </body>
 </html>

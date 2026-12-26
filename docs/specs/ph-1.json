@@ -1,0 +1,16 @@
+{
+  "skill": "photography",
+  "lessonId": "ph-1",
+  "title": "Exposure triangle",
+  "keyPoints": [
+    "aperture: a lower f-number lets in more light and gives a shallower depth of field",
+    "shutter speed: faster freezes motion, slower lets in more light but can blur",
+    "ISO: raising it brightens the photo but noise becomes more visible",
+    "when you change one setting, balance it with another to keep the same exposure"
+  ],
+  "commonMistakes": [
+    "raising ISO first when a slower shutter or wider aperture would work",
+    "using a slow shutter handheld and getting blurry photos"
+  ],
+  "lengthMinutes": 3
+}

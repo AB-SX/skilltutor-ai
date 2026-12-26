@@ -4,3 +4,6 @@ build/
 media/
 data/
 .env
+*.log
+.vercel
+.env.local

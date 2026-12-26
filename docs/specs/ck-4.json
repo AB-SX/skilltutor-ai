@@ -1,0 +1,16 @@
+{
+  "skill": "cooking",
+  "lessonId": "ck-4",
+  "title": "One-pot meals",
+  "keyPoints": [
+    "build a flavour base first with onion, garlic or ginger",
+    "add ingredients by cooking time: slow ones first, delicate ones last",
+    "measure the liquid to suit the grain or lentil you are using",
+    "rest the pot covered off the heat for a few minutes before serving"
+  ],
+  "commonMistakes": [
+    "adding everything at once so vegetables turn to mush",
+    "stirring rice too much so it turns sticky"
+  ],
+  "lengthMinutes": 3
+}

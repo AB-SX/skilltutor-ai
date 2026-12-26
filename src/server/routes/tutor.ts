@@ -1,8 +1,8 @@
 // Tutor orchestrator: per-skill Sarvam model routing, personas, image critique,
 // voice sessions (Saaras in -> LLM -> Bulbul out), submissions, health, spend.
 import { FastifyInstance, FastifyReply } from "fastify";
-import { chat, stt, tts, config, getSpend, MAX_AUDIO_BYTES, type ChatMessage } from "../sarvam/client";
-import { courses, submissions, chatSessions, type Lesson } from "../seed";
+import { chat, stt, tts, config, getSpend, MAX_AUDIO_BYTES, type ChatMessage } from "../sarvam/client.js";
+import { courses, submissions, chatSessions, type Lesson } from "../seed.js";
 
 const PERSONAS: Record<string, string> = {
   contentCreation:
@@ -66,6 +66,48 @@ function remember(store: ChatMessage[] | null, user: string, assistant: string) 
   if (store.length > HISTORY_MESSAGES) store.splice(0, store.length - HISTORY_MESSAGES);
 }
 
+// ---- spoken answers: Asha or Rohan, with the same Bulbul voices as the lesson videos ----
+const HOSTS = { asha: { name: "Asha", role: "tutor" }, rohan: { name: "Rohan", role: "learner" } } as const;
+type Host = keyof typeof HOSTS;
+const findHost = (h: unknown): Host => (h === "rohan" ? "rohan" : "asha");
+const MAX_SPOKEN_CHARS = 900; // about a minute of speech, ~₹1.80
+
+const hostPrompt = (host: Host) =>
+  `Your name is ${HOSTS[host].name}. Your answer is also read aloud, so use plain spoken sentences without markdown, tables or emoji, ` +
+  "and keep it under 80 words. Only go longer if the learner asks for a longer piece, such as a full script.";
+
+/** Last reply per session. Only this text can be spoken, so the endpoint can't be used as a free text-to-speech service. */
+const lastReplies = new Map<string, string>();
+function keepReply(sessionId: unknown, text: string) {
+  if (typeof sessionId !== "string" || !SESSION_RE.test(sessionId)) return;
+  lastReplies.delete(sessionId);
+  if (lastReplies.size >= MAX_SESSIONS) lastReplies.delete(lastReplies.keys().next().value!); // evict oldest
+  lastReplies.set(sessionId, text);
+}
+
+/** Removes markdown and emoji, then cuts at the last full sentence that fits. */
+function spokenText(text: string): string {
+  const plain = text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:#{1,6}|[-*•])\s+/gm, "")
+    .replace(/[*_`~|]+/g, "")
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "")
+    .replace(/([^\s.!?।:;,])[ \t]*\n+/g, "$1. ") // a line end is a pause
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= MAX_SPOKEN_CHARS) return plain;
+  const cut = plain.slice(0, MAX_SPOKEN_CHARS);
+  const end = Math.max(...[". ", "! ", "? ", "। "].map((p) => cut.lastIndexOf(p)));
+  return end > MAX_SPOKEN_CHARS / 3 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(" "));
+}
+
+/** Hindi script gets the Hindi voice settings, everything else the English ones (config video.voices). */
+function speak(text: string, host: Host): Promise<string> {
+  const v = /[\u0900-\u097F]/.test(text) ? config.video.voices.hinglish : config.video.voices.english;
+  return tts(text, v[HOSTS[host].role], v.ttsLanguageCode);
+}
+
 function upstreamError(reply: FastifyReply, e: unknown, code: string) {
   if (e instanceof Error && e.message === "daily_spend_limit_reached") {
     return reply.code(503).send({ error: "daily_limit_reached" });
@@ -97,11 +139,11 @@ export async function tutorRoutes(app: FastifyInstance) {
   app.get("/api/spend", async () => getSpend());
 
   // Text / image tutor chat
-  app.post<{ Body: { skill: string; message: string; image?: string; lessonId?: string; sessionId?: string } }>(
+  app.post<{ Body: { skill: string; message: string; image?: string; lessonId?: string; sessionId?: string; host?: string } }>(
     "/api/tutor",
     AI_ROUTE,
     async (req, reply) => {
-      const { skill, message, image, lessonId, sessionId } = req.body ?? {};
+      const { skill, message, image, lessonId, sessionId, host } = req.body ?? {};
       const found = findSkill(skill);
       if (!found) return reply.code(400).send({ error: "unknown_skill" });
       if (typeof message !== "string" || !message.trim() || message.length > MAX_MESSAGE_CHARS) {
@@ -113,7 +155,10 @@ export async function tutorRoutes(app: FastifyInstance) {
       const lesson = findLesson(found.course, lessonId);
       if (lessonId != null && !lesson) return reply.code(400).send({ error: "unknown_lesson" });
 
-      if (isFoodSafetyQuestion(found.skill, message)) return { reply: FOOD_SAFETY_REPLY };
+      if (isFoodSafetyQuestion(found.skill, message)) {
+        keepReply(sessionId, FOOD_SAFETY_REPLY);
+        return { reply: FOOD_SAFETY_REPLY };
+      }
 
       try {
         const store = sessionHistory(sessionId);
@@ -121,10 +166,11 @@ export async function tutorRoutes(app: FastifyInstance) {
           ? [{ type: "text", text: message }, { type: "image_url", image_url: { url: image } }]
           : message;
         const { text, usage } = await chat(found.cfg.tutor, [
-          { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}` },
+          { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}\n${hostPrompt(findHost(host))}` },
           ...(store ?? []),
           { role: "user", content },
         ]);
+        keepReply(sessionId, text);
         remember(store, image ? `[photo attached] ${message}` : message, text);
         return { skill: found.skill, model: found.cfg.tutor, reply: text, usage };
       } catch (e) {
@@ -134,12 +180,25 @@ export async function tutorRoutes(app: FastifyInstance) {
     }
   );
 
+  // Reads the session's latest reply aloud. Separate from /api/tutor so the text can be shown at once.
+  app.post<{ Body: { sessionId: string; host?: string } }>("/api/tutor/speak", AI_ROUTE, async (req, reply) => {
+    const { sessionId, host } = req.body ?? {};
+    const text = typeof sessionId === "string" ? spokenText(lastReplies.get(sessionId) ?? "") : "";
+    if (!text) return reply.code(404).send({ error: "nothing_to_say" });
+    try {
+      return { audio: await speak(text, findHost(host)) };
+    } catch (e) {
+      req.log.error(e);
+      return upstreamError(reply, e, "speech_unavailable");
+    }
+  });
+
   // Voice session (cooking): audio in -> Saaras STT -> tutor LLM -> Bulbul TTS out
-  app.post<{ Body: { skill: string; audioBase64: string; mimeType?: string; lessonId?: string; sessionId?: string } }>(
+  app.post<{ Body: { skill: string; audioBase64: string; mimeType?: string; lessonId?: string; sessionId?: string; host?: string } }>(
     "/api/tutor/voice",
     AI_ROUTE,
     async (req, reply) => {
-      const { skill, audioBase64, mimeType, lessonId, sessionId } = req.body ?? {};
+      const { skill, audioBase64, mimeType, lessonId, sessionId, host } = req.body ?? {};
       const found = findSkill(skill);
       if (!found?.cfg.stt) return reply.code(400).send({ error: "skill_has_no_voice" });
       if (typeof audioBase64 !== "string" || !audioBase64) return reply.code(400).send({ error: "missing_audio" });
@@ -160,12 +219,13 @@ export async function tutorRoutes(app: FastifyInstance) {
           text = FOOD_SAFETY_REPLY; // same gate as typed chat; no LLM call
         } else {
           ({ text } = await chat(found.cfg.tutor, [
-            { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}` },
+            { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}\n${hostPrompt(findHost(host))}` },
             ...(store ?? []),
             { role: "user", content: transcript },
           ]));
         }
-        const speech = await tts(text, found.cfg.ttsSpeaker ?? "meera_hi_education", found.skill === "cooking" ? "hi-IN" : "en-IN");
+        const speech = await speak(spokenText(text) || text, findHost(host));
+        keepReply(sessionId, text);
         remember(store, transcript, text);
         return { transcript, reply: text, audio: speech };
       } catch (e) {

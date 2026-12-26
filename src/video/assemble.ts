@@ -6,7 +6,7 @@
 //
 // ffmpeg is always called without a shell (execFile) and slide text is passed through files,
 // so quotes, colons, % or $(...) in LLM-written text can neither break the render nor run commands.
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "fs";
 import path from "path";
 import {
   audioDuration, fail, filterValue, findFont, lessonDir, lessonIdFromArgs, outputPath, readScript, run, wrap,
@@ -32,6 +32,11 @@ const fontBold = findFont(true) ?? font;
 const fontOpt = (f?: string) => (f ? `fontfile=${filterValue(f)}:` : "");
 if (!font) console.warn("⚠ no font file found; relying on ffmpeg's fontconfig. Set VIDEO_FONT_FILE if text is missing.");
 
+// Render next to the final file, then rename: an interrupted render never shows up in the app as a broken video.
+const out = outputPath(lessonId);
+const partial = out.replace(/\.mp4$/, ".partial.mp4");
+mkdirSync(path.dirname(out), { recursive: true });
+
 const n = script.segments.length;
 for (let i = 0; i < n; i++) {
   if (!existsSync(path.join(dir, `narration-${String(i).padStart(2, "0")}.mp3`))) {
@@ -41,10 +46,10 @@ for (let i = 0; i < n; i++) {
 
 if (script.style === "scenario") {
   const { renderCartoon } = await import("./cartoon/render");
-  const out = outputPath(lessonId);
   console.log(`rendering cartoon scenario (${n} lines)…`);
   try {
-    const r = await renderCartoon(script, dir, out);
+    const r = await renderCartoon(script, dir, partial);
+    renameSync(partial, out);
     console.log(`assembled ${out} (${r.seconds.toFixed(1)}s) — the app now plays it for lesson ${lessonId}`);
   } catch (e: any) {
     fail(`Cartoon render failed: ${e.message}`);
@@ -103,7 +108,6 @@ writeFileSync(
   path.join(dir, "concat.txt"),
   script.segments.map((_, i) => `file 'clip-${String(i).padStart(2, "0")}.mp4'`).join("\n") + "\n"
 );
-const out = outputPath(lessonId);
-mkdirSync(path.dirname(out), { recursive: true });
-run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", path.join(dir, "concat.txt"), "-c", "copy", "-movflags", "+faststart", out]);
+run("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", path.join(dir, "concat.txt"), "-c", "copy", "-movflags", "+faststart", partial]);
+renameSync(partial, out);
 console.log(`assembled ${out} (${audioDuration(out).toFixed(1)}s) — the app now plays it for lesson ${lessonId}`);

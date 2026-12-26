@@ -1,0 +1,16 @@
+{
+  "skill": "contentCreation",
+  "lessonId": "cc-7",
+  "title": "Analytics: reading retention graphs",
+  "keyPoints": [
+    "the retention graph shows what share of viewers is still watching at each moment",
+    "a steep early drop usually points to a weak or mismatched hook",
+    "a sudden dip marks a moment to review; a bump often means people rewatched",
+    "change one thing in the next video and compare similar videos"
+  ],
+  "commonMistakes": [
+    "judging a video only by its view count",
+    "drawing big conclusions from very few views"
+  ],
+  "lengthMinutes": 3
+}

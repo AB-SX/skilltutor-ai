@@ -1,0 +1,16 @@
+{
+  "skill": "cooking",
+  "lessonId": "ck-2",
+  "title": "Heat control: saute, sear, simmer",
+  "keyPoints": [
+    "saute: medium-high heat, a little fat, small pieces, keep them moving",
+    "sear: hot pan, dry surface, leave the food alone until it browns",
+    "simmer: gentle small bubbles, not a rolling boil",
+    "adjust the heat by watching, listening and smelling"
+  ],
+  "commonMistakes": [
+    "overcrowding the pan so the food steams instead of browning",
+    "keeping the flame on high for everything"
+  ],
+  "lengthMinutes": 3
+}
