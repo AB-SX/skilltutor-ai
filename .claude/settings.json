@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(open -a \"Google Chrome\" \"https://vercel.com/chandragupt-s-projects/~/integrations/accept-terms/upstash?source=cli\")"
+      "Bash(open -a \"Google Chrome\" \"https://vercel.com/chandragupt-s-projects/~/integrations/accept-terms/upstash?source=cli\")",
+      "Bash(curl -s https://api.github.com/repos/AB-SX/skilltutor-ai/pulls/1)"
     ]
   }
 }
