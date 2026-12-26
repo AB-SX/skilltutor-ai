@@ -27,9 +27,11 @@ Good to know:
 - Anyone who has a video's address can watch it. Basic auth covers the API, not the page files or the videos.
 - The free Hobby plan includes 1 GB of Blob storage and 10 GB of video traffic a month (about 2,700 full lesson views).
   Above that, Blob is blocked for 30 days rather than billed.
-- **The daily spend limit is weaker on Vercel**: the total can't be saved to disk, so each server instance counts from
-  zero. Chat memory and submissions are also per instance. Always set basic auth, and move these to a database before
-  opening the app to the public.
+- **Daily spend limit:** Vercel runs several server instances and can't save files, so connect **Upstash for Redis**
+  (Storage in the dashboard, free plan). It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, and all instances then share
+  one daily total. Without it each instance counts from zero. The local app keeps its own total in `data/spend.json`.
+- Chat memory, submissions and per-IP rate limits are still per instance.
+- Without `BASIC_AUTH_USER` and `BASIC_AUTH_PASS`, anyone with the link can use the tutor, up to the daily limit.
 
 ## Frontend separately (if you split later)
 - **Vercel** / **Netlify** / **Cloudflare Pages** — free static hosting with GitHub integration; point API calls at the backend URL (CORS needed).

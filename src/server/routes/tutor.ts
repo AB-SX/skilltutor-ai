@@ -121,7 +121,7 @@ export async function tutorRoutes(app: FastifyInstance) {
   // Safe key/reachability check — never exposes the key. Cached 60 s so it can't be used to hammer Sarvam.
   app.get("/api/health", async () => {
     const key = process.env.SARVAM_API_KEY;
-    if (!key) return { sarvam: "key_missing", spend: getSpend() };
+    if (!key) return { sarvam: "key_missing", spend: await getSpend() };
     if (!healthCache || Date.now() - healthCache.at > 60_000) {
       let sarvam: string;
       try {
@@ -133,7 +133,7 @@ export async function tutorRoutes(app: FastifyInstance) {
       }
       healthCache = { at: Date.now(), sarvam };
     }
-    return { sarvam: healthCache.sarvam, spend: getSpend() };
+    return { sarvam: healthCache.sarvam, spend: await getSpend() };
   });
 
   app.get("/api/spend", async () => getSpend());

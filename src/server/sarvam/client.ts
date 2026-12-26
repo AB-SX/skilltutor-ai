@@ -21,8 +21,8 @@ const PRICES_INR: Record<string, [number, number]> = {
   "sarvam-prism": [1 / 1e6, 3 / 1e6],
 };
 // The day rolls over in SPEND_TZ (default IST), and the running total is saved to
-// SPEND_FILE so a restart doesn't reset it. One process only: with several
-// instances, move this to Postgres/Redis.
+// SPEND_FILE so a restart doesn't reset it. That covers one process. On Vercel several
+// instances run at once, so with KV_REST_API_URL/TOKEN set (Upstash Redis) they share one total.
 const SPEND_TZ = process.env.SPEND_TZ ?? "Asia/Kolkata";
 const SPEND_FILE = process.env.SPEND_FILE ?? "data/spend.json";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: SPEND_TZ }); // YYYY-MM-DD
@@ -46,10 +46,39 @@ function rollover() {
   }
 }
 
-function addSpend(inr: number, label: string) {
+const KV_URL = process.env.KV_REST_API_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+let sharedReadAt = 0;
+
+/** Runs Redis commands and takes over the shared total (the last command's result). If Redis can't be reached, this instance's own count applies. */
+async function shared(...commands: (string | number)[][]) {
+  if (!KV_URL || !KV_TOKEN) return;
+  const day = spendDay;
+  try {
+    const res = await fetch(`${KV_URL}/pipeline`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${KV_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify(commands),
+      signal: AbortSignal.timeout(3000),
+    });
+    const results = (await res.json()) as any;
+    const total = Number(results?.at?.(-1)?.result ?? 0);
+    if (!res.ok || results.some((r: any) => r.error) || !Number.isFinite(total)) throw new Error(`status ${res.status}`);
+    if (day === spendDay) spendToday = Math.max(spendToday, total);
+    sharedReadAt = Date.now();
+  } catch (e: any) {
+    console.warn(`[spend] shared total unavailable (${e.message}); using this instance's count`);
+  }
+}
+const sharedKey = () => `spend:${spendDay}`;
+
+async function addSpend(inr: number, label: string) {
   rollover();
   spendToday += inr;
+  // awaited by the callers: a serverless instance can be frozen as soon as the reply is sent
+  await shared(["INCRBYFLOAT", sharedKey(), inr.toFixed(6)], ["EXPIRE", sharedKey(), 172_800], ["GET", sharedKey()]);
   console.log(`[spend] ${label} +₹${inr.toFixed(4)} (today ₹${spendToday.toFixed(2)})`);
+  if (KV_URL) return;
   try {
     mkdirSync(SPEND_FILE.replace(/[\\/][^\\/]*$/, "") || ".", { recursive: true });
     writeFileSync(SPEND_FILE, JSON.stringify({ day: spendDay, spentInr: spendToday }));
@@ -58,18 +87,20 @@ function addSpend(inr: number, label: string) {
   }
 }
 
-/** Refuses new paid calls once today's spend reaches the limit (can overshoot by at most one call). */
-export function spendGuard() {
+/** Refuses new paid calls once today's spend reaches the limit (can overshoot by the calls already running). */
+export async function spendGuard() {
   rollover();
+  await shared(["GET", sharedKey()]);
   const limit = Number(process.env.DAILY_SPEND_LIMIT_INR ?? 50);
   if (spendToday >= limit) throw new Error("daily_spend_limit_reached");
 }
-export function recordLlmSpend(model: string, usage: any) {
+export async function recordLlmSpend(model: string, usage: any) {
   const p = PRICES_INR[model] ?? [10 / 1e6, 25 / 1e6];
-  addSpend((usage?.prompt_tokens ?? 0) * p[0] + (usage?.completion_tokens ?? 0) * p[1], model);
+  await addSpend((usage?.prompt_tokens ?? 0) * p[0] + (usage?.completion_tokens ?? 0) * p[1], model);
 }
-export const getSpend = () => {
+export const getSpend = async () => {
   rollover();
+  if (Date.now() - sharedReadAt > 30_000) await shared(["GET", sharedKey()]); // open pages poll this
   return { day: spendDay, spentInr: +spendToday.toFixed(2) };
 };
 
@@ -101,7 +132,7 @@ export interface ChatMessage {
 
 /** Chat completion against any Token Factory model. Returns text + usage for metering. */
 export async function chat(model: string, messages: ChatMessage[]): Promise<{ text: string; usage: any }> {
-  spendGuard();
+  await spendGuard();
   const res = await fetch(`${LLM_BASE}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", "api-subscription-key": KEY },
@@ -109,7 +140,7 @@ export async function chat(model: string, messages: ChatMessage[]): Promise<{ te
   });
   if (!res.ok) throw new Error(`llm_${res.status}`);
   const data = (await res.json()) as any;
-  recordLlmSpend(model, data.usage);
+  await recordLlmSpend(model, data.usage);
   return { text: data.choices[0].message.content, usage: data.usage };
 }
 
@@ -126,7 +157,7 @@ export async function stt(
   mode = "codemix",
   languageCode?: string
 ): Promise<string> {
-  spendGuard();
+  await spendGuard();
   if (audio.length === 0) throw new Error("stt_empty_audio");
   if (audio.length > MAX_AUDIO_BYTES) throw new Error("stt_audio_too_large");
   const ext = mimeType.includes("ogg") ? "ogg" : mimeType.includes("mp4") ? "m4a" : mimeType.includes("wav") ? "wav" : "webm";
@@ -144,13 +175,13 @@ export async function stt(
   });
   if (!res.ok) throw new Error(`sarvam_stt_${res.status}${await errorDetail(res)}`);
   const data = (await res.json()) as any;
-  addSpend(0.49 * 0.5, "saaras:v4"); // clips are capped at 30 s, so this is the upper bound
+  await addSpend(0.49 * 0.5, "saaras:v4"); // clips are capped at 30 s, so this is the upper bound
   return data.transcript ?? "";
 }
 
 /** Bulbul v4 Flash TTS. Returns base64 audio. */
 export async function tts(text: string, speaker = "aparna_en_education", languageCode = "en-IN"): Promise<string> {
-  spendGuard();
+  await spendGuard();
   const data = (await call("/text-to-speech", {
     text,
     model: "bulbul:v4-flash",
@@ -159,7 +190,7 @@ export async function tts(text: string, speaker = "aparna_en_education", languag
     language_code: languageCode,
     output_audio_codec: "mp3",
   })) as any;
-  addSpend((text.length / 1000) * 2, "bulbul:v4-flash");
+  await addSpend((text.length / 1000) * 2, "bulbul:v4-flash");
   return data.audios.join("");
 }
 
@@ -173,7 +204,7 @@ export async function translateColloquial(text: string, target = "en-IN", source
 
 /** Sarvam Dubbing API: localize a video into target languages (voice-cloned). */
 export async function dubVideo(filePath: string, targetLanguages: string[]): Promise<{ job_id: string }> {
-  spendGuard();
+  await spendGuard();
   // create job (upload URL flow) — see docs.sarvam.ai/api/api-guides-tutorials/dubbing
   const created = (await call("/dubbing/jobs", {
     target_languages: targetLanguages,
