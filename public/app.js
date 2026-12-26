@@ -427,4 +427,19 @@ async function start() {
   const last = load("skilltutor.skill", null);
   await selectCourse(courses.some((c) => c.id === last) ? last : courses[0].id);
 }
+// ---- install as an app (manifest.webmanifest) ----
+let installPrompt = null;
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const isInstalled = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; $("install").hidden = false; });
+addEventListener("appinstalled", () => { installPrompt = null; $("install").hidden = true; });
+if (isIos && !isInstalled) $("install").hidden = false; // no install prompt there: show the steps instead
+$("install").onclick = async () => {
+  if (!installPrompt) return $("iosInstall").showModal();
+  const prompt = installPrompt;
+  installPrompt = null; // a prompt works once; the browser sends a new one if it is dismissed
+  $("install").hidden = true;
+  try { await prompt.prompt(); } catch { $("install").hidden = false; }
+};
+
 start(); refreshSpend(); setInterval(refreshSpend, 15000);

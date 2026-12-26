@@ -37,5 +37,17 @@ for (const who of ["asha", "rohan"] as const) {
   a.getContext("2d").drawImage(character(who, "happy"), 120, 85, 180, 180, 0, 0, 160, 160);
   writeFileSync(path.join(OUT, `${who}-face.webp`), a.toBuffer("image/webp", 90));
 }
+// app icon: both faces stay inside the middle 80%, which round and square phone masks never cut
+const icon = createCanvas(512, 512);
+const g = icon.getContext("2d");
+g.fillStyle = "#ffd24a";
+g.fillRect(0, 0, 512, 512);
+g.drawImage(character("rohan", "idle"), 172 - 210 * 1.4, 10, 420 * 1.4, 560 * 1.4); // the bodies run off the bottom edge
+g.drawImage(character("asha", "idle"), 335 - 210 * 1.4, 10, 420 * 1.4, 560 * 1.4);
+for (const size of [180, 192, 512]) {
+  const c = createCanvas(size, size);
+  c.getContext("2d").drawImage(icon, 0, 0, size, size);
+  writeFileSync(path.join(OUT, `app-${size}.png`), c.toBuffer("image/png"));
+}
 console.log(`artwork written to ${OUT}`);
 process.exit(0);
