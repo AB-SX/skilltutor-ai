@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(open -a \"Google Chrome\" \"https://vercel.com/chandragupt-s-projects/~/integrations/accept-terms/upstash?source=cli\")"
+    ]
+  }
+}
