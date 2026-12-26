@@ -153,3 +153,19 @@ textarea { display:block; width:100%; border:0; padding:6px; font:inherit; color
   .composer .gap { display:none; } .composer .btn { flex:1 1 auto; }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } #confetti { display:none; } }
+
+header { flex-wrap:wrap; }
+#language { font:inherit; font-weight:600; padding:7px 12px; border:1px solid var(--line); border-radius:14px; background:white; color:var(--ink); margin-left:auto; }
+:lang(hi) .board h2 { line-height:1.35; }
+.dialogue .board { left:19%; right:19%; top:4%; bottom:4%; padding:1.2cqw; gap:1cqw; }
+.dialogue .board h2 { font-size:clamp(14px,3.1cqw,26px); overflow:auto; }
+.dialogue .board p { display:block; color:var(--asha); font-weight:bold; }
+.dialogue .who.asha { right:-6%; }
+.dialogue .who.rohan { left:-6%; }
+@media(max-width:600px) {
+  #spend { display:none; }
+  :lang(hi) .screen { aspect-ratio: 4/3; }
+  .dialogue .board { left:15%; right:15%; }
+  .dialogue .who { height:40%; }
+  .dialogue .board .btn { padding:4px 8px; }
+}

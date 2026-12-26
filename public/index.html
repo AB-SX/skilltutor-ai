@@ -10,18 +10,22 @@
 <meta name="apple-mobile-web-app-title" content="SkillTutor" />
 <meta name="theme-color" content="#ffffff" />
 <link rel="preload" href="/fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="/style.css" />
+<link rel="stylesheet" href="/style.css?v=hi1" />
 </head>
 <body data-skill="contentCreation">
 <header>
   <a class="logo" href="/"><img src="/img/asha-face.webp" alt="" /><img src="/img/rohan-face.webp" alt="" />SkillTutor AI</a>
   <button type="button" id="install" class="btn go" hidden>Install app</button>
+  <select id="language" aria-label="Language / भाषा">
+    <option value="en">English</option>
+    <option value="hi" lang="hi">हिन्दी</option>
+  </select>
   <span id="spend"></span>
 </header>
 
 <main>
   <section class="pick">
-    <h1>What shall we learn today?</h1>
+    <h1><span data-hi="आज क्या सीखें?">What shall we learn today?</span></h1>
     <div class="skills" id="skills"></div>
   </section>
 
@@ -61,10 +65,10 @@
         <div>
           <h2 id="hostTitle">Ask Asha</h2>
           <div class="row" role="group" aria-label="Who answers">
-            <button type="button" class="face" data-host="asha"><img src="/img/asha-face.webp" alt="" />Asha</button>
-            <button type="button" class="face" data-host="rohan"><img src="/img/rohan-face.webp" alt="" />Rohan</button>
+            <button type="button" class="face" data-host="asha"><img src="/img/asha-face.webp" alt="" /><span data-hi="आशा">Asha</span></button>
+            <button type="button" class="face" data-host="rohan"><img src="/img/rohan-face.webp" alt="" /><span data-hi="रोहन">Rohan</span></button>
           </div>
-          <label class="aloud"><input type="checkbox" id="aloud" /> Speak the answers</label>
+          <label class="aloud"><input type="checkbox" id="aloud" /> <span data-hi="जवाब सुनाएँ">Speak the answers</span></label>
         </div>
       </div>
 
@@ -73,14 +77,14 @@
         <div class="chips" id="chips"></div>
         <div class="composer">
           <textarea id="msg" rows="2" aria-label="Message to your tutor"></textarea>
-          <div class="attached" id="attach" hidden><img id="thumb" alt="Attached photo" /><button type="button" class="plain" id="unattach">Remove photo</button></div>
+          <div class="attached" id="attach" hidden><img id="thumb" alt="Attached photo" /><button type="button" class="plain" id="unattach"><span data-hi="फ़ोटो हटाएँ">Remove photo</span></button></div>
           <div class="row">
-            <label class="btn quiet" for="file">Add photo</label>
+            <label class="btn quiet" for="file"><span data-hi="फ़ोटो जोड़ें">Add photo</span></label>
             <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
-            <button type="button" id="mic" class="btn quiet" hidden>Speak</button>
+            <button type="button" id="mic" class="btn quiet" hidden><span data-hi="बोलें">Speak</span></button>
             <span class="gap"></span>
-            <button type="button" id="submit" class="btn quiet">Get feedback on my work</button>
-            <button type="button" id="send" class="btn">Send</button>
+            <button type="button" id="submit" class="btn quiet"><span data-hi="काम पर सुझाव लें">Get feedback on my work</span></button>
+            <button type="button" id="send" class="btn"><span data-hi="भेजें">Send</span></button>
           </div>
         </div>
         <p id="status" role="status"></p>
@@ -89,7 +93,7 @@
   </section>
 
   <section class="feedback" id="subsCard" hidden>
-    <div class="wrap"><h2>Your feedback</h2><div id="subs"></div></div>
+    <div class="wrap"><h2><span data-hi="आपके लिए सुझाव">Your feedback</span></h2><div id="subs"></div></div>
   </section>
 </main>
 <dialog id="iosInstall" aria-labelledby="iosTitle">
@@ -101,6 +105,7 @@
   </ol>
   <form method="dialog"><button class="btn">Got it</button></form>
 </dialog>
-<script src="/app.js?v=4c8eb69"></script>
+<script src="/app.js?v=hi1"></script>
 </body>
 </html>
+

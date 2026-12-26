@@ -56,6 +56,44 @@ let courses = [], course = null;
 // Remembered on this device only: which lessons were watched, and the last skill opened.
 function load(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
 function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+const language = load("skilltutor.language", "en") === "hi" ? "hi" : "en";
+const hi = language === "hi";
+$("language").value = language;
+$("language").onchange = () => {
+  const choice = $("language").value;
+  save("skilltutor.language", choice);
+  if (load("skilltutor.language") !== choice) {
+    $("language").value = language;
+    setStatus("Enable browser storage to save your language. भाषा सहेजने के लिए ब्राउज़र स्टोरेज चालू करें।");
+    return;
+  }
+  try {
+    sessionStorage.setItem("skilltutor.resume", JSON.stringify({ skill, lessonId, draft: $("msg").value }));
+  } catch {}
+  location.reload();
+};
+if (hi) {
+  document.documentElement.lang = "hi";
+  Object.assign(NAMES, { asha: "आशा", rohan: "रोहन" });
+  Object.assign(SKILLS.contentCreation, {
+    title: "कंटेंट बनाना", line: "दिलचस्प वीडियो बनाना सीखें",
+    host: "अपना विचार या स्क्रिप्ट भेजें। हम मिलकर इसे बेहतर बनाएँगे।",
+    placeholder: "वीडियो के बारे में पूछें", chips: ["वीडियो कैसे शुरू करूँ?", "क्या यह शीर्षक सही है? ", "पहले हफ़्ते क्या पोस्ट करूँ?"]
+  });
+  Object.assign(SKILLS.photography, {
+    title: "फ़ोटोग्राफ़ी", line: "बेहतर तस्वीरें खींचें",
+    host: "अपनी फ़ोटो भेजें। अगले शॉट के लिए एक सुझाव मिलेगा।",
+    placeholder: "फ़ोटो जोड़ें या कैमरे के बारे में पूछें", chips: ["फ़ोटो धुँधली क्यों है?", "इस फ़ोटो को कैसे सुधारूँ?", "शाम को कौन सी सेटिंग रखूँ?"]
+  });
+  Object.assign(SKILLS.cooking, {
+    title: "खाना बनाना", line: "आत्मविश्वास से खाना बनाएँ",
+    host: "आज क्या बना रहे हैं? हाथ व्यस्त हैं तो बोलें बटन दबाएँ।",
+    placeholder: "खाना बनाने का सवाल लिखें या बोलें", chips: ["ग्रेवी की गुठलियाँ कैसे हटाऊँ?", "एक बर्तन में क्या बनाऊँ?", "प्याज़ को जलने से कैसे बचाऊँ?"]
+  });
+  for (const node of document.querySelectorAll("[data-hi]")) node.textContent = node.dataset.hi;
+  $("msg").setAttribute("aria-label", "अपना सवाल लिखें");
+}
+
 let host = load("skilltutor.host", "asha") === "rohan" ? "rohan" : "asha"; // who answers in the chat
 const stored = load("skilltutor.watched", []);
 const watched = new Set(Array.isArray(stored) ? stored : []);
@@ -65,7 +103,7 @@ const setStatus = (text) => { $("status").textContent = text; };
 /** Calls the API and always resolves: either the reply, or { error } with a message to show. */
 async function post(url, body) {
   try {
-    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, language, aloud: $("aloud").checked }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok) return d;
     if (r.status === 429) return { error: "That was a lot of messages at once. Wait a minute, then try again." };
@@ -86,7 +124,7 @@ function drawSkills() {
     const b = el("button", { type: "button", className: "skill" }, [
       el("img", { className: "set", src: `/img/scene-${c.id}.webp`, alt: "" }),
       el("img", { className: "cast", src: ui.cast, alt: "" }),
-      el("span", {}, [el("b", { textContent: c.title }), el("small", { textContent: ui.line })]),
+      el("span", {}, [el("b", { textContent: ui.title || c.title }), el("small", { textContent: ui.line })]),
     ]);
     b.dataset.skill = c.id;
     b.onclick = () => selectCourse(c.id, true);
@@ -116,6 +154,10 @@ async function selectCourse(id, scroll = false) {
     clearImage();
     setStatus("");
   }
+  if (hi) {
+    c.title = SKILLS[id].title;
+    for (const lesson of c.lessons) if (lesson.hindi) lesson.title = lesson.hindi.title;
+  }
   skill = id; course = c;
   save("skilltutor.skill", id);
   document.body.dataset.skill = id;
@@ -132,7 +174,7 @@ async function selectCourse(id, scroll = false) {
     return b;
   }));
   // open on the first lesson not watched yet
-  showLesson(c.lessons.find((l) => l.videoUrl && !watched.has(l.id)) ?? c.lessons[0]);
+  showLesson(c.lessons.find((l) => (l.videoUrl || (hi && l.hindi)) && !watched.has(l.id)) ?? c.lessons[0]);
   if (scroll) $("courseCard").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
 
@@ -148,7 +190,7 @@ const nextLesson = () => course.lessons[course.lessons.findIndex((l) => l.id ===
 function drawLessons() {
   $("lessons").replaceChildren(...course.lessons.map((l, i) => {
     const [title, detail] = splitTitle(l.title), seen = watched.has(l.id);
-    const note = [l.videoUrl ? "" : "Video coming soon", detail].filter(Boolean).join(" · ");
+    const note = [(l.videoUrl || (hi && l.hindi)) ? "" : "Video coming soon", detail].filter(Boolean).join(" · ");
     const b = el("button", { type: "button", className: "lesson" + (seen ? " seen" : "") }, [
       el("i", { textContent: seen ? "✓" : i + 1 }),
       el("span", {}, [title, ...(note ? [el("small", { textContent: note })] : [])]),
@@ -159,7 +201,7 @@ function drawLessons() {
     return el("li", {}, [b]);
   }));
   const done = course.lessons.filter((l) => watched.has(l.id)).length;
-  $("progressText").textContent = `${done} of ${course.lessons.length} watched`;
+  $("progressText").textContent = hi ? `${course.lessons.length} में से ${done} पूरे` : `${done} of ${course.lessons.length} watched`;
   $("progressBar").style.width = `${(done / course.lessons.length) * 100}%`;
 }
 
@@ -175,20 +217,89 @@ function action(text, onclick, className = "btn quiet", icon = false) {
 function pose(name) { for (const who of ["asha", "rohan"]) $(who).src = `/img/${who}-${name}.webp`; }
 
 /** Selects a lesson (context for chat and submissions) and shows its title on the board, ready to play. */
+// Hindi lessons use the existing set and character frames. A generation token discards
+// late network/decode results after a pause, a new lesson or a conversation.
+let generation = 0, lessonSource = null, mouthTimer, activeLine = -1;
+const clips = new Map();
+function stopLesson() {
+  ++generation;
+  clearInterval(mouthTimer);
+  if (lessonSource) { lessonSource.onended = null; lessonSource.stop(); lessonSource = null; }
+  activeLine = -1;
+  $("poster").classList.remove("dialogue");
+}
+function pauseLesson() {
+  if (activeLine < 0) return;
+  const index = activeLine;
+  stopLesson();
+  pose("wave");
+  $("poster").classList.add("dialogue");
+  $("boardActions").replaceChildren(action("फिर सुनें", () => narrate(index)), action("आगे", () => narrate(index + 1)));
+}
+async function narrate(index) {
+  if (recorder) return;
+  stopSpeaking();
+  stopLesson();
+  const lines = current().hindi.lines;
+  if (index >= lines.length) { $("vid").onended(); return; }
+  const token = generation, who = index % 2 ? "rohan" : "asha";
+  const key = lessonId + "/" + index;
+  activeLine = index;
+  pose("wave");
+  $("poster").classList.add("dialogue");
+  $("confetti").replaceChildren();
+  $("boardKicker").textContent = NAMES[who] + " · " + (index + 1) + "/" + lines.length;
+  $("boardTitle").textContent = lines[index];
+  $("boardActions").replaceChildren(action("रोकें", pauseLesson), action("आगे", () => narrate(index + 1)));
+  try {
+    unlockAudio();
+    if (!clips.has(key)) {
+      const result = await post("/api/lesson-audio", { lessonId, line: index });
+      if (token !== generation) return;
+      if (!result.audio) throw new Error("unavailable");
+      clips.set(key, result.audio);
+      refreshSpend();
+    }
+    const bytes = Uint8Array.from(atob(clips.get(key)), c => c.charCodeAt(0));
+    const buffer = await audioCtx.decodeAudioData(bytes.buffer);
+    if (token !== generation) return;
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.onended = () => {
+      if (token !== generation) return;
+      lessonSource = null;
+      narrate(index + 1);
+    };
+    source.start();
+    lessonSource = source;
+    let frame = 0;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      mouthTimer = setInterval(() => { $(who).src = mouths[who][[0,1,2,1][frame++ % 4]].src; }, 145);
+    }
+  } catch {
+    if (token !== generation) return;
+    pauseLesson();
+    $("boardKicker").textContent = NAMES[who] + " · आवाज़ उपलब्ध नहीं";
+  }
+}
+
 function showLesson(l) {
+  stopLesson();
   lessonId = l.id;
   const v = $("vid");
   v.pause(); v.hidden = true;
-  if (l.videoUrl) { v.preload = "metadata"; v.src = l.videoUrl; } else v.removeAttribute("src");
+  if (l.videoUrl && !(hi && l.hindi)) { v.preload = "metadata"; v.src = l.videoUrl; } else v.removeAttribute("src");
   $("poster").hidden = false; $("confetti").replaceChildren();
   pose("wave");
-  $("boardKicker").textContent = `Lesson ${course.lessons.indexOf(l) + 1} with Asha and Rohan`;
+  $("boardKicker").textContent = hi ? `पाठ ${course.lessons.indexOf(l) + 1} · आशा और रोहन` : `Lesson ${course.lessons.indexOf(l) + 1} with Asha and Rohan`;
   $("boardTitle").textContent = splitTitle(l.title)[0];
-  $("boardActions").replaceChildren(l.videoUrl ? action("Play lesson", play, "btn go", true) : el("p", { textContent: "Video coming soon. You can still ask about it in the chat." }));
+  $("boardActions").replaceChildren(hi && l.hindi ? action("पाठ शुरू करें", play, "btn go", true) : l.videoUrl ? action("Play lesson", play, "btn go", true) : el("p", { textContent: "Video coming soon. You can still ask about it in the chat." }));
   drawLessons();
 }
 
 function play() {
+  if (hi && current()?.hindi) return narrate(0);
   if (!current()?.videoUrl) return;
   stopSpeaking();
   $("poster").hidden = true; $("vid").hidden = false;
@@ -203,11 +314,11 @@ $("vid").onended = () => {
   $("vid").hidden = true; $("poster").hidden = false;
   pose("happy");
   const next = nextLesson();
-  $("boardKicker").textContent = "Lesson complete";
-  $("boardTitle").textContent = next ? `Up next: ${splitTitle(next.title)[0]}` : `You've finished ${course.title}!`;
+  $("boardKicker").textContent = hi ? "पाठ पूरा हुआ" : "Lesson complete";
+  $("boardTitle").textContent = hi ? (next ? "अगला पाठ · " + next.title : "सभी पाठ पूरे हुए!") : next ? `Up next: ${splitTitle(next.title)[0]}` : `You've finished ${course.title}!`;
   $("boardActions").replaceChildren(
-    ...(next ? [action("Next lesson", () => { showLesson(next); play(); }, "btn go", true)] : []),
-    action(`Ask ${NAMES[host]}`, askHost), action("Watch again", play));
+    ...(next ? [action(hi ? "अगला पाठ" : "Next lesson", () => { showLesson(next); play(); }, "btn go", true)] : []),
+    action(hi ? NAMES[host] + " से पूछें" : `Ask ${NAMES[host]}`, askHost), action(hi ? "फिर देखें" : "Watch again", play));
   const colours = ["#ffd24a", "#f28c38", "#2a9d8f", "#5b6cf0", "#e0846f"];
   $("confetti").replaceChildren(...Array.from({ length: 36 }, (_, i) => {
     const p = el("i");
@@ -264,7 +375,7 @@ function stopSpeaking() {
   cancelAnimationFrame(frame);
   setMouth(0);
   msg.classList.remove("speaking");
-  msg.querySelector(".listen").textContent = "Listen again";
+  msg.querySelector(".listen").textContent = hi ? "फिर सुनें" : "Listen again";
 }
 
 /** Plays base64 MP3 as this message's voice and moves the character's lips with its loudness. */
@@ -283,7 +394,7 @@ async function playSpeech(msg, base64) {
   source.start();
   speech = { source, msg, frame: 0 };
   msg.classList.add("speaking");
-  msg.querySelector(".listen").textContent = "Stop";
+  msg.querySelector(".listen").textContent = hi ? "रोकें" : "Stop";
   const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let last = 0;
   const move = (now) => {
@@ -303,15 +414,16 @@ async function playSpeech(msg, base64) {
 function addVoice(msg, audio = null) {
   document.querySelectorAll(".listen").forEach((b) => { if (!b.saved()) b.remove(); }); // the server only voices the latest answer
   const who = host;
-  const b = el("button", { type: "button", className: "listen", textContent: "Listen" });
+  const b = el("button", { type: "button", className: "listen", textContent: hi ? "सुनें" : "Listen" });
   b.saved = () => audio;
   const say = async () => {
+    pauseLesson();
     unlockAudio();
     if (host !== who) setHost(who);
     if (!audio) {
       stopSpeaking();
       const mine = turn;
-      b.disabled = true; setStatus(`${NAMES[who]} is about to speak`);
+      b.disabled = true; setStatus(hi ? "आवाज़ तैयार हो रही है…" : `${NAMES[who]} is about to speak`);
       const d = await post("/api/tutor/speak", { sessionId, host: who });
       b.disabled = false; refreshSpend();
       if (d.audio) audio = d.audio;
@@ -330,7 +442,7 @@ function setHost(who) {
   if (who !== host) stopSpeaking();
   host = who; save("skilltutor.host", who);
   document.querySelectorAll(".face").forEach((b) => b.setAttribute("aria-pressed", b.dataset.host === who));
-  $("hostTitle").textContent = `Ask ${NAMES[who]}`;
+  $("hostTitle").textContent = hi ? NAMES[who] + " से पूछें" : `Ask ${NAMES[who]}`;
   setMouth(0);
   if (skill) greet();
 }
@@ -342,7 +454,7 @@ setHost(host);
 
 /** Shows the character typing and locks the buttons while a request runs. Returns a function that ends it. */
 function busy(text) {
-  const controls = [$("send"), $("submit"), $("mic"), ...document.querySelectorAll(".face, .skill")];
+  const controls = [$("language"), $("send"), $("submit"), $("mic"), ...document.querySelectorAll(".face, .skill")];
   stopSpeaking();
   const t = el("div", { className: `msg typing by-${host}` }, [el("img", { src: `/img/${host}-face.webp`, alt: "" }), el("div", {}, [el("i"), el("i"), el("i")])]);
   $("chat").appendChild(t); $("chat").scrollTop = $("chat").scrollHeight;
@@ -372,13 +484,14 @@ $("send").onclick = async () => {
   if ($("aloud").checked) unlockAudio(); // must happen during the click itself
   addMsg("user", message);
   $("msg").value = "";
-  const done = busy(`${NAMES[host]} is thinking`);
+  const done = busy(hi ? "जवाब तैयार हो रहा है…" : `${NAMES[host]} is thinking`);
   const d = await post("/api/tutor", { skill, message, image: pendingImage, lessonId, sessionId, host });
   done();
   if (d.error) { setStatus(d.error); if (!$("msg").value) $("msg").value = message; return; } // keep their words for a retry
   clearImage();
-  const say = addVoice(addMsg("tutor", d.reply));
-  if ($("aloud").checked) say();
+  const say = addVoice(addMsg("tutor", d.reply), d.audio);
+  if ($("aloud").checked && d.audio !== null) say();
+  else if (d.audio === null) setStatus("आवाज़ उपलब्ध नहीं है। जवाब ऊपर पढ़ें।");
 };
 $("msg").onkeydown = (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("send").click(); }
@@ -395,7 +508,7 @@ $("submit").onclick = async () => {
   done();
   if (d.error) { setStatus(d.error); return; }
   $("msg").value = ""; clearImage();
-  addMsg("tutor", "Feedback on your work:\n" + d.feedback);
+  addMsg("tutor", (hi ? "आपके लिए सुझाव\n" : "Feedback on your work:\n") + d.feedback);
   $("subsCard").hidden = false;
   $("subs").prepend(el("article", {}, [el("b", { textContent: title }), d.feedback]));
 };
@@ -405,12 +518,14 @@ let recorder = null, stopTimer = null;
 function stopRecording() {
   clearTimeout(stopTimer);
   if (recorder && recorder.state !== "inactive") recorder.stop();
-  recorder = null; $("mic").textContent = "Speak"; $("mic").classList.remove("rec");
+  if (recorder) $("language").disabled = false;
+  recorder = null; $("mic").textContent = hi ? "बोलें" : "Speak"; $("mic").classList.remove("rec");
 }
 $("mic").onclick = async () => {
   if (selectingCourse || $("mic").disabled) return;
   if (recorder) { stopRecording(); return; }
   if (skill !== "cooking") return;
+  pauseLesson();
   const asked = { skill, lessonId, sessionId, host };
   unlockAudio(); stopSpeaking(); // so the answer can be heard, and the mic doesn't record the last one
   $("vid").pause();
@@ -439,12 +554,14 @@ $("mic").onclick = async () => {
     if (d.error) { setStatus(d.error); return; }
     if (d.transcript) addMsg("user", d.transcript);
     const msg = addMsg("tutor", d.reply);
-    if (d.audio) addVoice(msg, d.audio)();
+    if (d.audio && $("aloud").checked) addVoice(msg, d.audio)();
+    else if (d.transcript) addVoice(msg, d.audio);
   };
   recorder.start();
+  $("language").disabled = true;
   stopTimer = setTimeout(stopRecording, MAX_RECORDING_MS); // auto-stop at the 30 s API limit
-  $("mic").textContent = "Stop and send"; $("mic").classList.add("rec");
-  setStatus("Recording. Speak for up to 30 seconds.");
+  $("mic").textContent = hi ? "रोकें और भेजें" : "Stop and send"; $("mic").classList.add("rec");
+  setStatus(hi ? "रिकॉर्डिंग जारी है। ३० सेकंड तक बोलें।" : "Recording. Speak for up to 30 seconds.");
 };
 
 async function start() {
@@ -453,6 +570,15 @@ async function start() {
   drawSkills();
   const last = load("skilltutor.skill", null);
   await selectCourse(courses.some((c) => c.id === last) ? last : courses[0].id);
+  try {
+    const resume = JSON.parse(sessionStorage.getItem("skilltutor.resume"));
+    sessionStorage.removeItem("skilltutor.resume");
+    if (resume && resume.skill === skill && course) {
+      const lesson = course.lessons.find(l => l.id === resume.lessonId);
+      if (lesson) showLesson(lesson);
+      $("msg").value = resume.draft || "";
+    }
+  } catch {}
 }
 // ---- install as an app (manifest.webmanifest) ----
 let installPrompt = null;
@@ -470,3 +596,4 @@ $("install").onclick = async () => {
 };
 
 start(); refreshSpend(); setInterval(refreshSpend, 15000);
+

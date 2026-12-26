@@ -1,3 +1,4 @@
+import hindi from "../../../config/hindi.json" with { type: "json" };
 // Tutor orchestrator: per-skill Sarvam model routing, personas, image critique,
 // voice sessions (Saaras in -> LLM -> Bulbul out), submissions, health, spend.
 import { FastifyInstance, FastifyReply } from "fastify";
@@ -6,7 +7,7 @@ import { courses, submissions, chatSessions, type Lesson } from "../seed.js";
 
 const PERSONAS: Record<string, string> = {
   contentCreation:
-    "You are an experienced content-creation coach. Critique structure, hook, and CTA. Max 3 critique points per turn. Encourage, don't flatter. Reply in the learner's language when they write Hinglish.",
+    "You are an experienced content-creation coach. Critique structure, hook, and CTA. Max 3 critique points per turn. Encourage, don't flatter. Reply in the learner's language when they write Hinglish unless a language is chosen.",
   photography:
     "You are a photography tutor. The user message may contain an image. Critique ONLY against the current lesson's composition/exposure rules. Suggest exactly one change to try next. Be specific about where in the frame.",
   cooking:
@@ -15,10 +16,17 @@ const PERSONAS: Record<string, string> = {
 const SKILLS = Object.keys(PERSONAS);
 
 // Food-safety gate: applied to typed chat AND voice transcripts.
-const FOOD_SAFETY = /raw chicken|raw pork|undercooked|allerg/i;
+const FOOD_SAFETY = /raw chicken|raw pork|undercooked|allerg|कच्च[ाीे] (?:मांस|चिकन|मुर्ग|पोर्क)|अधपक|एलर्जी|एलर्जन|kachch?a chicken/i;
 const FOOD_SAFETY_REPLY =
   "For food-safety questions I'll always defer to the recipe source — ask your instructor for anything ambiguous. What's the next step?";
 const isFoodSafetyQuestion = (skill: string, text: string) => skill === "cooking" && FOOD_SAFETY.test(text);
+
+const safetyReply = (language?: string) => language === "hi"
+  ? "खाने की सुरक्षा के लिए भरोसेमंद रेसिपी के निर्देश देखें। कोई संदेह हो तो अपने प्रशिक्षक से पूछें।"
+  : FOOD_SAFETY_REPLY;
+const languagePrompt = (language?: string) => language === "hi"
+  ? "Always reply in simple conversational Hindi in Devanagari, even for English or Roman Hindi questions. Use everyday Indian examples."
+  : language === "en" ? "Reply in English." : "";
 
 const SESSION_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const IMAGE_RE = /^data:image\/(jpeg|png|webp|heic|heif);base64,[A-Za-z0-9+/=]+$/;
@@ -116,6 +124,14 @@ function upstreamError(reply: FastifyReply, e: unknown, code: string) {
   return reply.code(502).send({ error: code });
 }
 
+// Return Hindi audio in the same invocation so serverless routing cannot lose the reply.
+async function inlineSpeech(text: string, body: { language?: string; aloud?: boolean; host?: string }) {
+  if (body.language !== "hi" || body.aloud !== true) return undefined;
+  return speak(spokenText(text), findHost(body.host)).catch(() => null);
+}
+
+// Keys come exclusively from the fixed catalogue. Share concurrent syntheses and retry failures.
+const narration = new Map<string, Promise<string>>();
 let healthCache: { at: number; sarvam: string } | null = null;
 
 export async function tutorRoutes(app: FastifyInstance) {
@@ -139,8 +155,29 @@ export async function tutorRoutes(app: FastifyInstance) {
 
   app.get("/api/spend", async () => getSpend());
 
+  app.post<{ Body: { lessonId: string; line: number } }>("/api/lesson-audio", AI_ROUTE, async (req, reply) => {
+    const { lessonId, line } = req.body ?? {};
+    const lesson = typeof lessonId === "string" && Object.hasOwn(hindi, lessonId)
+      ? hindi[lessonId as keyof typeof hindi] : undefined;
+    if (!lesson || !Number.isInteger(line) || line < 0 || line >= lesson.lines.length) {
+      return reply.code(400).send({ error: "unknown_lesson_line" });
+    }
+    const key = lessonId + ":" + line;
+    try {
+      let audio = narration.get(key);
+      if (!audio) {
+        audio = speak(lesson.lines[line], line % 2 ? "rohan" : "asha");
+        narration.set(key, audio);
+      }
+      return { audio: await audio };
+    } catch (e) {
+      narration.delete(key);
+      return upstreamError(reply, e, "speech_unavailable");
+    }
+  });
+
   // Text / image tutor chat
-  app.post<{ Body: { skill: string; message: string; image?: string; lessonId?: string; sessionId?: string; host?: string } }>(
+  app.post<{ Body: { language?: string; aloud?: boolean; skill: string; message: string; image?: string; lessonId?: string; sessionId?: string; host?: string } }>(
     "/api/tutor",
     AI_ROUTE,
     async (req, reply) => {
@@ -157,8 +194,9 @@ export async function tutorRoutes(app: FastifyInstance) {
       if (lessonId != null && !lesson) return reply.code(400).send({ error: "unknown_lesson" });
 
       if (isFoodSafetyQuestion(found.skill, message)) {
-        keepReply(sessionId, FOOD_SAFETY_REPLY);
-        return { reply: FOOD_SAFETY_REPLY };
+        const answer = safetyReply(req.body.language);
+        keepReply(sessionId, answer);
+        return { reply: answer, audio: await inlineSpeech(answer, req.body) };
       }
 
       try {
@@ -167,13 +205,13 @@ export async function tutorRoutes(app: FastifyInstance) {
           ? [{ type: "text", text: message }, { type: "image_url", image_url: { url: image } }]
           : message;
         const { text, usage } = await chat(found.cfg.tutor, [
-          { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}\n${hostPrompt(findHost(host))}` },
+          { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}\n${hostPrompt(findHost(host))}\n${languagePrompt(req.body.language)}` },
           ...(store ?? []),
           { role: "user", content },
         ]);
         keepReply(sessionId, text);
         remember(store, image ? `[photo attached] ${message}` : message, text);
-        return { skill: found.skill, model: found.cfg.tutor, reply: text, usage };
+        return { skill: found.skill, model: found.cfg.tutor, reply: text, audio: await inlineSpeech(text, req.body), usage };
       } catch (e) {
         req.log.error(e);
         return upstreamError(reply, e, "tutor_unavailable");
@@ -195,7 +233,7 @@ export async function tutorRoutes(app: FastifyInstance) {
   });
 
   // Voice session (cooking): audio in -> Saaras STT -> tutor LLM -> Bulbul TTS out
-  app.post<{ Body: { skill: string; audioBase64: string; mimeType?: string; lessonId?: string; sessionId?: string; host?: string } }>(
+  app.post<{ Body: { language?: string; aloud?: boolean; skill: string; audioBase64: string; mimeType?: string; lessonId?: string; sessionId?: string; host?: string } }>(
     "/api/tutor/voice",
     AI_ROUTE,
     async (req, reply) => {
@@ -212,20 +250,20 @@ export async function tutorRoutes(app: FastifyInstance) {
 
       try {
         const transcript = await stt(audio, AUDIO_MIME_RE.test(mime) ? mime : "audio/webm", "codemix");
-        if (!transcript.trim()) return { transcript: "", reply: "Sorry, I didn't catch that. Could you say it again?", audio: null };
+        if (!transcript.trim()) return { transcript: "", reply: req.body.language === "hi" ? "सुनाई नहीं दिया। कृपया फिर से बोलें।" : "Sorry, I didn't catch that. Could you say it again?", audio: null };
 
         const store = sessionHistory(sessionId, found.skill);
         let text: string;
         if (isFoodSafetyQuestion(found.skill, transcript)) {
-          text = FOOD_SAFETY_REPLY; // same gate as typed chat; no LLM call
+          text = safetyReply(req.body.language); // same gate as typed chat; no LLM call
         } else {
           ({ text } = await chat(found.cfg.tutor, [
-            { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}\n${hostPrompt(findHost(host))}` },
+            { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}\n${hostPrompt(findHost(host))}\n${languagePrompt(req.body.language)}` },
             ...(store ?? []),
             { role: "user", content: transcript },
           ]));
         }
-        const speech = await speak(spokenText(text) || text, findHost(host));
+        const speech = req.body.aloud === false ? null : await speak(spokenText(text) || text, findHost(host)).catch(() => null);
         keepReply(sessionId, text);
         remember(store, transcript, text);
         return { transcript, reply: text, audio: speech };
@@ -237,7 +275,7 @@ export async function tutorRoutes(app: FastifyInstance) {
   );
 
   // Submit work -> feedback (LLM critique). Submissions belong to the session that made them.
-  app.post<{ Body: { skill: string; lessonId: string; text?: string; image?: string; sessionId?: string } }>(
+  app.post<{ Body: { language?: string; aloud?: boolean; skill: string; lessonId: string; text?: string; image?: string; sessionId?: string } }>(
     "/api/submissions",
     AI_ROUTE,
     async (req, reply) => {
@@ -259,7 +297,7 @@ export async function tutorRoutes(app: FastifyInstance) {
           ? [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: image } }]
           : prompt;
         const { text: feedback } = await chat(found.cfg.tutor, [
-          { role: "system", content: PERSONAS[found.skill] },
+          { role: "system", content: PERSONAS[found.skill] + " " + languagePrompt(req.body.language) },
           { role: "user", content },
         ]);
         const sub = { id: `sub-${Date.now()}`, sessionId, skill: found.skill, lessonId: lesson.id, feedback, createdAt: new Date().toISOString() };
@@ -284,3 +322,4 @@ export async function tutorRoutes(app: FastifyInstance) {
       .map(({ sessionId: _omit, ...s }) => s);
   });
 }
+

@@ -1,3 +1,4 @@
+import hindi from "../../../config/hindi.json" with { type: "json" };
 import { FastifyInstance } from "fastify";
 import { existsSync } from "fs";
 import path from "path";
@@ -18,6 +19,7 @@ export async function courseRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>("/api/courses/:id", async (req, reply) => {
     const c = courses.find((x) => x.id === req.params.id);
     if (!c) return reply.code(404).send({ error: "not_found" });
-    return { ...c, lessons: c.lessons.map((l) => ({ ...l, videoUrl: l.videoUrl ?? videoUrl(l.id) })) };
+    return { ...c, lessons: c.lessons.map((l) => ({ ...l, hindi: hindi[l.id as keyof typeof hindi], videoUrl: l.videoUrl ?? videoUrl(l.id) })) };
   });
 }
+
