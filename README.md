@@ -8,7 +8,7 @@ Learn cooking, photography or content creation with Asha and Rohan, then show th
 | --- | --- | --- |
 | ![The three skills on the home screen](docs/screenshots/home.jpg) | ![Asha and Rohan teaching knife skills](docs/screenshots/lesson.jpg) | ![Asha explains in Hindi why evenly cut vegetables cook together](docs/screenshots/hindi.jpg) |
 
-**Deployment status** · [Preview build](https://skilltutor-bwgyxpci2-chandragupt-s-projects.vercel.app) (Vercel access may be required). The all-skill mic, Prism scores and regional replies are awaiting production verification. Bengali, Tamil, Telugu, Marathi and Kannada apply to tutor replies. Lesson playback stays in English or Hindi.
+**Tutor languages** · Choose English, हिन्दी, বাংলা, தமிழ், తెలుగు, मराठी or ಕನ್ನಡ for text and spoken replies. The five regional translations use conversational phrasing and may include English words. Lesson playback is available in English and Hindi.
 
 ## Try it in 60 seconds
 
