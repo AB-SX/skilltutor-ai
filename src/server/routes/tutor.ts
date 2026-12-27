@@ -2,7 +2,8 @@ import hindi from "../../../config/hindi.json" with { type: "json" };
 // Tutor orchestrator: per-skill Sarvam model routing, personas, image critique,
 // voice sessions (Saaras in -> LLM -> Bulbul out), submissions, health, spend.
 import { FastifyInstance, FastifyReply } from "fastify";
-import { chat, stt, tts, config, getSpend, MAX_AUDIO_BYTES, type ChatMessage } from "../sarvam/client.js";
+import { rubrics } from "./rubrics.js";
+import { scoreSubmission, translateColloquial, chat, stt, tts, config, getSpend, MAX_AUDIO_BYTES, type ChatMessage } from "../sarvam/client.js";
 import { courses, submissions, chatSessions, type Lesson } from "../seed.js";
 
 const PERSONAS: Record<string, string> = {
@@ -26,7 +27,7 @@ const safetyReply = (language?: string) => language === "hi"
   : FOOD_SAFETY_REPLY;
 const languagePrompt = (language?: string) => language === "hi"
   ? "Always reply in simple conversational Hindi in Devanagari, even for English or Roman Hindi questions. Use everyday Indian examples."
-  : language === "en" ? "Reply in English." : "";
+  : language === "en" || regionalVoice(language) ? "Reply only in English, even if the learner writes in another language." : "";
 
 const SESSION_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const IMAGE_RE = /^data:image\/(jpeg|png|webp|heic|heif);base64,[A-Za-z0-9+/=]+$/;
@@ -86,12 +87,12 @@ const hostPrompt = (host: Host) =>
   "and keep it under 80 words. Only go longer if the learner asks for a longer piece, such as a full script.";
 
 /** Last reply per session. Only this text can be spoken, so the endpoint can't be used as a free text-to-speech service. */
-const lastReplies = new Map<string, string>();
-function keepReply(sessionId: unknown, text: string) {
+const lastReplies = new Map<string, { text: string; language?: string }>();
+function keepReply(sessionId: unknown, text: string, language?: string) {
   if (typeof sessionId !== "string" || !SESSION_RE.test(sessionId)) return;
   lastReplies.delete(sessionId);
   if (lastReplies.size >= MAX_SESSIONS) lastReplies.delete(lastReplies.keys().next().value!); // evict oldest
-  lastReplies.set(sessionId, text);
+  lastReplies.set(sessionId, { text, language });
 }
 
 /** Removes markdown and emoji, then cuts at the last full sentence that fits. */
@@ -111,9 +112,35 @@ function spokenText(text: string): string {
   return end > MAX_SPOKEN_CHARS / 3 ? cut.slice(0, end + 1) : cut.slice(0, cut.lastIndexOf(" "));
 }
 
-/** Hindi script gets the Hindi voice settings, everything else the English ones (config video.voices). */
-function speak(text: string, host: Host): Promise<string> {
-  const v = /[\u0900-\u097F]/.test(text) ? config.video.voices.hinglish : config.video.voices.english;
+function regionalVoice(language?: string) {
+  if (typeof language !== "string" || !Object.hasOwn(config.replyVoices, language)) return undefined;
+  return config.replyVoices[language as keyof typeof config.replyVoices];
+}
+
+async function localize(text: string, language?: string) {
+  const voice = regionalVoice(language);
+  if (!voice) return text;
+  // Mayura accepts 1,000 characters per request. Prefer whole sentences.
+  const parts = [];
+  let rest = text.trim();
+  while (rest) {
+    let end = Math.min(1000, rest.length);
+    if (rest.length > end) {
+      const sample = rest.slice(0, end);
+      const sentence = Math.max(...[". ", "! ", "? ", "\n"].map(p => sample.lastIndexOf(p)));
+      const boundary = sentence > 500 ? sentence + 1 : sample.lastIndexOf(" ");
+      if (boundary > 0) end = boundary;
+      if (/[\uD800-\uDBFF]/.test(rest[end - 1])) end--;
+    }
+    parts.push(await translateColloquial(rest.slice(0, end), voice.ttsLanguageCode, "en-IN"));
+    rest = rest.slice(end).trimStart();
+  }
+  return parts.join(" ");
+}
+
+function speak(text: string, host: Host, language?: string): Promise<string> {
+  const v = regionalVoice(language) ?? (language === "hi" || (!language && /[\u0900-\u097F]/.test(text))
+    ? config.video.voices.hinglish : config.video.voices.english);
   return tts(text, v[HOSTS[host].role], v.ttsLanguageCode);
 }
 
@@ -124,10 +151,10 @@ function upstreamError(reply: FastifyReply, e: unknown, code: string) {
   return reply.code(502).send({ error: code });
 }
 
-// Return Hindi audio in the same invocation so serverless routing cannot lose the reply.
+// Return audio in the same invocation so serverless routing cannot lose the reply.
 async function inlineSpeech(text: string, body: { language?: string; aloud?: boolean; host?: string }) {
-  if (body.language !== "hi" || body.aloud !== true) return undefined;
-  return speak(spokenText(text), findHost(body.host)).catch(() => null);
+  if (body.aloud !== true) return undefined;
+  return speak(spokenText(text), findHost(body.host), body.language).catch(() => null);
 }
 
 // Keys come exclusively from the fixed catalogue. Share concurrent syntheses and retry failures.
@@ -193,13 +220,12 @@ export async function tutorRoutes(app: FastifyInstance) {
       const lesson = findLesson(found.course, lessonId);
       if (lessonId != null && !lesson) return reply.code(400).send({ error: "unknown_lesson" });
 
-      if (isFoodSafetyQuestion(found.skill, message)) {
-        const answer = safetyReply(req.body.language);
-        keepReply(sessionId, answer);
-        return { reply: answer, audio: await inlineSpeech(answer, req.body) };
-      }
-
       try {
+        if (isFoodSafetyQuestion(found.skill, message)) {
+          const answer = await localize(safetyReply(req.body.language), req.body.language);
+          keepReply(sessionId, answer, req.body.language);
+          return { reply: answer, audio: await inlineSpeech(answer, req.body) };
+        }
         const store = sessionHistory(sessionId, found.skill);
         const content: ChatMessage["content"] = image
           ? [{ type: "text", text: message }, { type: "image_url", image_url: { url: image } }]
@@ -209,9 +235,10 @@ export async function tutorRoutes(app: FastifyInstance) {
           ...(store ?? []),
           { role: "user", content },
         ]);
-        keepReply(sessionId, text);
+        const answer = await localize(text, req.body.language);
+        keepReply(sessionId, answer, req.body.language);
         remember(store, image ? `[photo attached] ${message}` : message, text);
-        return { skill: found.skill, model: found.cfg.tutor, reply: text, audio: await inlineSpeech(text, req.body), usage };
+        return { skill: found.skill, model: found.cfg.tutor, reply: answer, audio: await inlineSpeech(answer, req.body), usage };
       } catch (e) {
         req.log.error(e);
         return upstreamError(reply, e, "tutor_unavailable");
@@ -222,17 +249,18 @@ export async function tutorRoutes(app: FastifyInstance) {
   // Reads the session's latest reply aloud. Separate from /api/tutor so the text can be shown at once.
   app.post<{ Body: { sessionId: string; host?: string } }>("/api/tutor/speak", AI_ROUTE, async (req, reply) => {
     const { sessionId, host } = req.body ?? {};
-    const text = typeof sessionId === "string" ? spokenText(lastReplies.get(sessionId) ?? "") : "";
+    const saved = typeof sessionId === "string" ? lastReplies.get(sessionId) : undefined;
+    const text = spokenText(saved?.text ?? "");
     if (!text) return reply.code(404).send({ error: "nothing_to_say" });
     try {
-      return { audio: await speak(text, findHost(host)) };
+      return { audio: await speak(text, findHost(host), saved?.language) };
     } catch (e) {
       req.log.error(e);
       return upstreamError(reply, e, "speech_unavailable");
     }
   });
 
-  // Voice session (cooking): audio in -> Saaras STT -> tutor LLM -> Bulbul TTS out
+  // Voice session: audio in -> Saaras STT -> tutor LLM -> Bulbul TTS out
   app.post<{ Body: { language?: string; aloud?: boolean; skill: string; audioBase64: string; mimeType?: string; lessonId?: string; sessionId?: string; host?: string } }>(
     "/api/tutor/voice",
     AI_ROUTE,
@@ -263,10 +291,11 @@ export async function tutorRoutes(app: FastifyInstance) {
             { role: "user", content: transcript },
           ]));
         }
-        const speech = req.body.aloud === false ? null : await speak(spokenText(text) || text, findHost(host)).catch(() => null);
-        keepReply(sessionId, text);
+        const answer = await localize(text, req.body.language);
+        const speech = req.body.aloud === false ? null : await speak(spokenText(answer) || answer, findHost(host), req.body.language).catch(() => null);
+        keepReply(sessionId, answer, req.body.language);
         remember(store, transcript, text);
-        return { transcript, reply: text, audio: speech };
+        return { transcript, reply: answer, audio: speech };
       } catch (e) {
         req.log.error(e);
         return upstreamError(reply, e, "voice_unavailable");
@@ -290,17 +319,27 @@ export async function tutorRoutes(app: FastifyInstance) {
       if (!text.trim() && !image) return reply.code(400).send({ error: "empty_submission" });
 
       try {
-        const prompt = image
-          ? `Critique this learner submission for the lesson "${lesson.title}". Return: 3 bullet critique points + a score 1-10. Submission has an attached image.${text.trim() ? `\n\nLearner's note:\n${text.slice(0, 4000)}` : ""}`
-          : `Critique this learner submission for the lesson "${lesson.title}". Return: 3 bullet critique points + a score 1-10.\n\nSubmission:\n${text.slice(0, 4000)}`;
+        const criteria = rubrics.get(lesson.id)!;
+        const prompt = `Review the work for "${lesson.title}". Give brief observations about each point, without scores. Distinguish what you see from what you suggest.\n${criteria.join("\n")}\nLearner submission:\n${text.slice(0, 4000)}`;
         const content: ChatMessage["content"] = image
           ? [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: image } }]
           : prompt;
-        const { text: feedback } = await chat(found.cfg.tutor, [
+        const { text: critique } = await chat(found.cfg.tutor, [
           { role: "system", content: PERSONAS[found.skill] + " " + languagePrompt(req.body.language) },
           { role: "user", content },
         ]);
-        const sub = { id: `sub-${Date.now()}`, sessionId, skill: found.skill, lessonId: lesson.id, feedback, createdAt: new Date().toISOString() };
+        const feedback = await localize(critique, req.body.language);
+        let score = null;
+        let scoreError;
+        try {
+          score = await scoreSubmission(found.cfg.scorer, criteria, {
+            lesson: lesson.title, submission: text.slice(0, 4000), feedback: critique, hasPhoto: !!image,
+          });
+        } catch (e) {
+          req.log.warn("Prism scoring unavailable");
+          scoreError = e instanceof Error && e.message === "daily_spend_limit_reached" ? "daily_limit_reached" : "score_unavailable";
+        }
+        const sub = { score, scoreError, id: `sub-${Date.now()}`, sessionId, skill: found.skill, lessonId: lesson.id, feedback, createdAt: new Date().toISOString() };
         submissions.unshift(sub);
         if (submissions.length > MAX_SUBMISSIONS) submissions.length = MAX_SUBMISSIONS;
         const { sessionId: _omit, ...publicSub } = sub;

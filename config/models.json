@@ -5,21 +5,24 @@
       "deepCritique": "glm5.3",
       "scorer": "sarvam-prism",
       "tts": "bulbul:v4-flash",
-      "ttsSpeaker": "aparna_en_education"
+      "ttsSpeaker": "aparna_en_education",
+      "stt": "saaras:v4"
     },
     "photography": {
       "tutor": "glm5.3-flash",
       "portfolioReview": "kimi-k3.1-pro",
       "scorer": "sarvam-prism",
       "tts": "bulbul:v4-flash",
-      "ttsSpeaker": "aparna_en_education"
+      "ttsSpeaker": "aparna_en_education",
+      "stt": "saaras:v4"
     },
     "cooking": {
       "tutor": "sarvam-105b-conversations",
       "explainer": "sarvam-105b",
       "stt": "saaras:v4",
       "tts": "bulbul:v4-flash",
-      "ttsSpeaker": "meera_hi_education"
+      "ttsSpeaker": "meera_hi_education",
+      "scorer": "sarvam-prism"
     }
   },
   "video": {
@@ -58,5 +61,32 @@
     "translateFormal": "sarvam-translate",
     "embeddings": "embeddinggemma-2",
     "vision": "sarvam-vision"
+  },
+  "replyVoices": {
+    "bn": {
+      "ttsLanguageCode": "bn-IN",
+      "tutor": "roopa_bn_conversational",
+      "learner": "arnab_bn_conversation"
+    },
+    "ta": {
+      "ttsLanguageCode": "ta-IN",
+      "tutor": "meenakshi_ta_narration",
+      "learner": "gokul_ta_narration"
+    },
+    "te": {
+      "ttsLanguageCode": "te-IN",
+      "tutor": "kavitha_te_conversation",
+      "learner": "tarun_te_narration"
+    },
+    "mr": {
+      "ttsLanguageCode": "mr-IN",
+      "tutor": "ishita_mr_conversational",
+      "learner": "nilesh_mr_conversation"
+    },
+    "kn": {
+      "ttsLanguageCode": "kn-IN",
+      "tutor": "chaitra_kn_conversation",
+      "learner": "chetan_kn_conversation"
+    }
   }
 }

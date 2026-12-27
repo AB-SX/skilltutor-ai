@@ -26,6 +26,7 @@ export interface Submission {
   skill: string;
   lessonId: string;
   feedback: string;
+  score: Record<string, number> | null;
   createdAt: string;
 }
 

@@ -82,6 +82,11 @@
   <button type="button" id="install" class="btn go" hidden>Install app</button>
   <select id="language" aria-label="Language / भाषा">
     <option value="en">English</option>
+    <option value="bn" lang="bn">বাংলা</option>
+    <option value="ta" lang="ta">தமிழ்</option>
+    <option value="te" lang="te">తెలుగు</option>
+    <option value="mr" lang="mr">मराठी</option>
+    <option value="kn" lang="kn">ಕನ್ನಡ</option>
     <option value="hi" lang="hi">हिन्दी</option>
   </select>
   <span id="spend"></span>
@@ -145,7 +150,7 @@
           <div class="row">
             <label class="btn quiet" for="file"><span data-hi="फ़ोटो जोड़ें">Add photo</span></label>
             <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" />
-            <button type="button" id="mic" class="btn quiet" hidden><span data-hi="बोलें">Speak</span></button>
+            <button type="button" id="mic" class="btn quiet"><span data-hi="बोलें">Speak</span></button>
             <span class="gap"></span>
             <button type="button" id="submit" class="btn quiet"><span data-hi="काम पर सुझाव लें">Get feedback on my work</span></button>
             <button type="button" id="send" class="btn"><span data-hi="भेजें">Send</span></button>
@@ -169,7 +174,7 @@
   </ol>
   <form method="dialog"><button class="btn">Got it</button></form>
 </dialog>
-<script src="/app.js?v=hi1"></script>
+<script src="/app.js?v=languages2"></script>
 </body>
 </html>
 

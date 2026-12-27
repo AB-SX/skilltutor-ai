@@ -38,7 +38,6 @@ const SKILLS = {
   },
 };
 const ERRORS = {
-  daily_limit_reached: "{name} has reached today's AI limit. The lesson videos still work, and chat is back tomorrow.",
   tutor_unavailable: "{name} couldn't be reached. Check the internet connection and try again.",
   feedback_unavailable: "Feedback couldn't be created. Check the internet connection and try again.",
   voice_unavailable: "Voice isn't working right now. You can type your question instead.",
@@ -56,8 +55,13 @@ let courses = [], course = null;
 // Remembered on this device only: which lessons were watched, and the last skill opened.
 function load(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
 function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
-const language = load("skilltutor.language", "en") === "hi" ? "hi" : "en";
+const savedLanguage = load("skilltutor.language", "en");
+const language = Array.from($("language").options).some(o => o.value === savedLanguage) ? savedLanguage : "en";
 const hi = language === "hi";
+ERRORS.daily_limit_reached = hi
+  ? "आज की एआई सीमा पूरी हो गई है। आप वीडियो देख सकते हैं। सवाल कल फिर पूछें।"
+  : "We've reached today's AI limit. You can still watch lesson videos and ask again tomorrow.";
+ERRORS.score_unavailable = hi ? "अभी अंक उपलब्ध नहीं हैं।" : "Scores are unavailable right now. Your feedback is above.";
 $("language").value = language;
 $("language").onchange = () => {
   const choice = $("language").value;
@@ -106,7 +110,7 @@ async function post(url, body) {
     const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, language, aloud: $("aloud").checked }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok) return d;
-    if (r.status === 429) return { error: "That was a lot of messages at once. Wait a minute, then try again." };
+    if (r.status === 429 && d.error !== "daily_limit_reached") return { error: "That was a lot of messages at once. Wait a minute, then try again." };
     return { code: d.error, error: ERRORS[d.error]?.replace("{name}", NAMES[host]) ?? "Something went wrong. Please try again." };
   } catch {
     return { error: "SkillTutor can't be reached. Check that the server is running, then try again." };
@@ -167,7 +171,6 @@ async function selectCourse(id, scroll = false) {
   $("set").src = `/img/scene-${id}.webp`;
   greet();
   $("msg").placeholder = SKILLS[id].placeholder;
-  $("mic").hidden = id !== "cooking"; // only the cooking tutor has a voice session
   $("chips").replaceChildren(...SKILLS[id].chips.map((text) => {
     const b = el("button", { type: "button", textContent: text.trim() });
     b.onclick = () => { $("msg").value = text; $("msg").focus(); }; // fills the box; nothing is sent until Send
@@ -256,6 +259,7 @@ async function narrate(index) {
     if (!clips.has(key)) {
       const result = await post("/api/lesson-audio", { lessonId, line: index });
       if (token !== generation) return;
+      if (result.code === "daily_limit_reached") setStatus(result.error);
       if (!result.audio) throw new Error("unavailable");
       clips.set(key, result.audio);
       refreshSpend();
@@ -428,7 +432,7 @@ function addVoice(msg, audio = null) {
       b.disabled = false; refreshSpend();
       if (d.audio) audio = d.audio;
       if (mine !== turn) return;
-      setStatus(d.error ? (d.code === "daily_limit_reached" ? "Today's AI limit is reached, so this answer can't be spoken." : d.error) : "");
+      setStatus(d.error || "");
       if (!audio) return;
     }
     await playSpeech(msg, audio).catch(() => setStatus(ERRORS.speech_unavailable.replace("{name}", NAMES[who])));
@@ -491,7 +495,7 @@ $("send").onclick = async () => {
   clearImage();
   const say = addVoice(addMsg("tutor", d.reply), d.audio);
   if ($("aloud").checked && d.audio !== null) say();
-  else if (d.audio === null) setStatus("आवाज़ उपलब्ध नहीं है। जवाब ऊपर पढ़ें।");
+  else if (d.audio === null) setStatus(hi ? "आवाज़ उपलब्ध नहीं है। जवाब ऊपर पढ़ें।" : "Audio unavailable. You can read the answer above.");
 };
 $("msg").onkeydown = (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("send").click(); }
@@ -508,9 +512,13 @@ $("submit").onclick = async () => {
   done();
   if (d.error) { setStatus(d.error); return; }
   $("msg").value = ""; clearImage();
-  addMsg("tutor", (hi ? "आपके लिए सुझाव\n" : "Feedback on your work:\n") + d.feedback);
+  const scores = d.score
+    ? Object.entries(d.score).map(([criterion, value]) => value + "/10 · " + criterion).join("\n")
+    : ERRORS[d.scoreError] || ERRORS.score_unavailable;
+  const review = d.feedback + "\n\n" + (hi ? "प्रिज़्म के अंक\n" : "Prism scores\n") + scores;
+  addMsg("tutor", (hi ? "आपके लिए सुझाव\n" : "Feedback on your work:\n") + review);
   $("subsCard").hidden = false;
-  $("subs").prepend(el("article", {}, [el("b", { textContent: title }), d.feedback]));
+  $("subs").prepend(el("article", {}, [el("b", { textContent: title }), review]));
 };
 
 // Voice: record -> /api/tutor/voice -> play Bulbul reply
@@ -524,7 +532,6 @@ function stopRecording() {
 $("mic").onclick = async () => {
   if (selectingCourse || $("mic").disabled) return;
   if (recorder) { stopRecording(); return; }
-  if (skill !== "cooking") return;
   pauseLesson();
   const asked = { skill, lessonId, sessionId, host };
   unlockAudio(); stopSpeaking(); // so the answer can be heard, and the mic doesn't record the last one
