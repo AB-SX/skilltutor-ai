@@ -179,6 +179,7 @@ async function selectCourse(id, scroll = false) {
   if (skill !== id) {
     // Start a clean conversation for the new skill, including a new server-side chat ID.
     // Keep the submission ID separate so course switching doesn't change work ownership.
+    revision = undefined;
     sessionId = newSessionId();
     stopSpeaking();
     stopRecording();
@@ -375,10 +376,10 @@ function greet() {
   addMsg("tutor", SKILLS[skill].host);
   $("chat").firstChild.classList.add("hello");
 }
-function addMsg(role, text) {
+function addMsg(role, text, speaker = host) {
   if (role === "tutor") text = text.replace(/\*\*|__|^#{1,6} /gm, ""); // the chat shows plain text, not markdown
-  const d = el("div", { className: `msg ${role}` + (role === "tutor" ? ` by-${host}` : "") }, [
-    ...(role === "tutor" ? [el("img", { src: `/img/${host}-face.webp`, alt: NAMES[host] })] : []), el("div", { textContent: text })]);
+  const d = el("div", { className: `msg ${role}` + (role === "tutor" ? ` by-${speaker}` : "") }, [
+    ...(role === "tutor" ? [el("img", { src: `/img/${speaker}-face.webp`, alt: NAMES[speaker] })] : []), el("div", { textContent: text })]);
   $("chat").appendChild(d);
   $("chat").scrollTop = $("chat").scrollHeight;
   return d;
@@ -457,7 +458,7 @@ function addVoice(msg, audio = null) {
       stopSpeaking();
       const mine = turn;
       b.disabled = true; setStatus(hi ? "आवाज़ तैयार हो रही है…" : `${NAMES[who]} is about to speak`);
-      const d = await post("/api/tutor/speak", { sessionId, host: who });
+      const d = await post("/api/tutor/speak", { sessionId, revision, host: who });
       b.disabled = false; refreshSpend();
       if (d.audio) audio = d.audio;
       if (mine !== turn) return;
@@ -487,7 +488,7 @@ setHost(host);
 
 /** Shows the character typing and locks the buttons while a request runs. Returns a function that ends it. */
 function busy(text) {
-  const controls = [$("language"), $("send"), $("submit"), $("mic"), ...document.querySelectorAll(".face, .skill")];
+  const controls = [$("openHistory"), $("historyHint"), $("language"), $("send"), $("submit"), $("mic"), ...document.querySelectorAll(".face, .skill")];
   stopSpeaking();
   const t = el("div", { className: `msg typing by-${host}` }, [el("img", { src: `/img/${host}-face.webp`, alt: "" }), el("div", {}, [el("i"), el("i"), el("i")])]);
   $("chat").appendChild(t); $("chat").scrollTop = $("chat").scrollHeight;
@@ -518,7 +519,7 @@ $("send").onclick = async () => {
   addMsg("user", message);
   $("msg").value = "";
   const done = busy(hi ? "जवाब तैयार हो रहा है…" : `${NAMES[host]} is thinking`);
-  const d = await post("/api/tutor", { skill, message, image: pendingImage, lessonId, sessionId, host });
+  const d = await post("/api/tutor", { skill, message, image: pendingImage, lessonId, sessionId, host, saveHistory:saving.checked, revision });
   done();
   if (d.error) { setStatus(d.error); if (!$("msg").value) $("msg").value = message; return; } // keep their words for a retry
   clearImage();
@@ -526,6 +527,7 @@ $("send").onclick = async () => {
   if ($("aloud").checked && d.audio !== null) say();
   else if (d.quota) setStatus(quotaMessage(d.quota));
   else if (d.audio === null) setStatus(hi ? "आवाज़ उपलब्ध नहीं है। जवाब ऊपर पढ़ें।" : "Audio unavailable. You can read the answer above.");
+  recordResult(d);
 };
 $("msg").onkeydown = (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("send").click(); }
@@ -570,7 +572,7 @@ $("mic").onclick = async () => {
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch { setStatus("The microphone is off. Allow the microphone in your browser, then tap Speak again."); return; }
   // Microphone permission can resolve after the learner has switched courses.
-  if (asked.sessionId !== sessionId || selectingCourse || $("mic").disabled || recorder) {
+  if (asked.sessionId !== sessionId || selectingCourse || panel.open || $("mic").disabled || recorder) {
     stream.getTracks().forEach((t) => t.stop());
     return;
   }
@@ -586,7 +588,7 @@ $("mic").onclick = async () => {
     let bin = ""; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
     if (asked.sessionId !== sessionId || selectingCourse || $("mic").disabled) return;
     const done = busy(`${NAMES[asked.host]} is listening`);
-    const d = await post("/api/tutor/voice", { ...asked, audioBase64: btoa(bin), mimeType });
+    const d = await post("/api/tutor/voice", { ...asked, saveHistory:saving.checked, revision, audioBase64: btoa(bin), mimeType });
     done();
     if (d.error) { setStatus(d.error); return; }
     if (d.transcript) addMsg("user", d.transcript);
@@ -594,6 +596,7 @@ $("mic").onclick = async () => {
     if (d.audio && $("aloud").checked) addVoice(msg, d.audio)();
     else if (d.transcript) addVoice(msg, d.audio);
     if (d.quota) setStatus(quotaMessage(d.quota));
+    recordResult(d);
   };
   recorder.start();
   $("language").disabled = true;
@@ -601,6 +604,138 @@ $("mic").onclick = async () => {
   $("mic").textContent = hi ? "रोकें और भेजें" : "Stop and send"; $("mic").classList.add("rec");
   setStatus(hi ? "रिकॉर्डिंग जारी है। ३० सेकंड तक बोलें।" : "Recording. Speak for up to 30 seconds.");
 };
+
+// Only a preference lives in localStorage. The signed browser cookie owns the chats.
+let revision;
+const panel = $("historyPanel");
+const notice = $("historyNotice");
+const saving = $("saveHistory");
+saving.checked = load("skilltutor.history", false) === true;
+const words = (english, hindi) => hi ? hindi : english;
+function showPreference() {
+  $("historyHint").textContent = saving.checked
+    ? words("History on · Manage", "बातचीत सहेजी जा रही है · प्रबंधन")
+    : words("History off · Enable saving", "बातचीत सहेजना चालू करें");
+}
+showPreference();
+saving.onchange = () => {
+  save("skilltutor.history", saving.checked);
+  if (!saving.checked) { revision = undefined; sessionId = newSessionId(); }
+  showPreference();
+};
+ERRORS.history_changed = words("Couldn’t resume this chat. Reopen History or start a new chat.", "इतिहास से बातचीत फिर खोलें या नई बातचीत शुरू करें।");
+ERRORS.history_missing = words("This chat has expired or was deleted.", "यह बातचीत अब उपलब्ध नहीं है।");
+ERRORS.history_unavailable = words("History is unavailable. Try again later.", "बातचीत अभी उपलब्ध नहीं है। बाद में कोशिश करें।");
+
+function recordResult(result) {
+  if (result.revision) revision = result.revision;
+  if (result.historyError) setStatus(words("This reply wasn't saved. Reopen History to check your chat.", "यह जवाब सहेजा नहीं गया। अपनी बातचीत फिर खोलें।"));
+}
+function freshChat() {
+  sessionId = newSessionId();
+  revision = undefined;
+  stopSpeaking();
+  stopRecording();
+  clearImage();
+  $("msg").value = "";
+  $("chat").replaceChildren();
+  setStatus("");
+  if (skill) greet();
+}
+function focusChat() {
+  panel.close();
+  $("chat").scrollIntoView({block:"center"});
+  $("msg").focus({preventScroll:true});
+}
+async function resumeChat(id) {
+  const row = await post("/api/history", {action:"open", id});
+  if (row.error) throw new Error(row.error);
+  if (row.language !== language) {
+    sessionStorage.setItem("skilltutor.resume", JSON.stringify({chat:id}));
+    save("skilltutor.language", row.language);
+    if (load("skilltutor.language") !== row.language) {
+      sessionStorage.removeItem("skilltutor.resume");
+      throw new Error("Enable browser storage to restore the language.");
+    }
+    location.reload();
+    return;
+  }
+  if (skill !== row.skill) await selectCourse(row.skill);
+  if (skill !== row.skill) throw new Error("Could not load the course.");
+  freshChat();
+  const lesson = course.lessons.find(l => l.id === row.lessonId);
+  if (lesson) showLesson(lesson);
+  setHost(row.host);
+  if (saving.checked) { sessionId = row.id; revision = row.revision; }
+  $("chat").replaceChildren();
+  for (const turn of row.turns) {
+    addMsg("user", turn.user);
+    addMsg("tutor", turn.reply, turn.host);
+  }
+  if (revision) addVoice($("chat").lastElementChild);
+  focusChat();
+  $("chat").scrollTop = $("chat").scrollHeight;
+  if (!saving.checked) setStatus(words("History is off. New replies won’t continue this saved thread.", "बातचीत सहेजना बंद है। नए जवाब अलग रहेंगे।"));
+}
+async function historyTask(task) {
+  if (panel.hasAttribute("aria-busy")) return;
+  $("newChat").disabled = saving.disabled = $("closeHistory").disabled = true;
+  panel.setAttribute("aria-busy","true");
+  notice.textContent = words("Loading…","लोड हो रहा है…");
+  try {
+    await task();
+    notice.textContent = $("historyList").childElementCount ? "" : words("No saved chats yet.", "अभी कोई बातचीत नहीं है।");
+  } catch (err) { notice.textContent = err.message || ERRORS.history_unavailable; }
+  finally { $("newChat").disabled = saving.disabled = $("closeHistory").disabled = false; panel.removeAttribute("aria-busy"); }
+}
+async function changeHistory(action, row) {
+  const title = action === "rename" ? prompt(words("Chat title","बातचीत का नाम"),row.title)?.trim() : undefined;
+  if (action === "rename") {
+    if (!title || title === row.title) return;
+    if (title.length > 80) throw new Error(words("Use 80 characters or fewer.","८० अक्षर तक लिखें।"));
+  } else if (!confirm(action === "clear" ? words("Delete all saved chats?","सभी बातचीत मिटाएँ?") : words("Delete this chat?","यह बातचीत मिटाएँ?"))) return;
+  const result = await post("/api/history",{action,id:row?.id,title});
+  if (result.error) throw new Error(result.error);
+  if (action === "clear" || row?.id === sessionId) {
+    if (action === "rename") revision = result.revision;
+    else if (revision) freshChat();
+  }
+  await loadHistory();
+}
+async function loadHistory() {
+  const list = $("historyList");
+  list.replaceChildren();
+  $("clearHistory").hidden = true;
+  const response = await fetch("/api/history",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+  if (!response.ok) throw new Error(ERRORS.history_unavailable);
+  const rows = await response.json();
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate()-1);
+  let group;
+  for (const row of rows) {
+    const label = row.updated >= today ? words("Today","आज") : row.updated >= yesterday ? words("Yesterday","कल") : words("Earlier","पहले");
+    if (group !== label) list.append(el("h3",{textContent:label}));
+    group = label;
+    const meta = [SKILLS[row.skill].title, row.language.toUpperCase(), new Date(row.updated).toLocaleString(hi?"hi-IN":"en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})].join(" · ");
+    const open = el("button",{className:"openChat",textContent:row.title,onclick:()=>historyTask(()=>resumeChat(row.id))});
+    open.append(el("small",{textContent:meta}));
+    if (row.id === sessionId) open.setAttribute("aria-current","true");
+    const action = (name,text) => el("button",{textContent:text,className:name==="delete"?"danger":"",onclick:()=>historyTask(()=>changeHistory(name,row))});
+    list.append(el("div",{className:"historyItem"},[open, action("rename",words("Rename","नाम बदलें")),action("delete",words("Delete","मिटाएँ"))]));
+  }
+  $("clearHistory").hidden = !rows.length;
+}
+$("openHistory").onclick = $("historyHint").onclick = () => {
+  if (selectingCourse || recorder || !skill) { setStatus(words("Finish recording or loading first.","पहले रिकॉर्डिंग या लोडिंग पूरी करें।")); return; }
+  panel.showModal();
+  historyTask(loadHistory);
+};
+panel.oncancel = e => { if (panel.hasAttribute("aria-busy")) e.preventDefault(); };
+$("closeHistory").onclick = () => panel.close();
+$("newChat").onclick = () => { freshChat(); focusChat(); };
+$("clearHistory").onclick = () => historyTask(()=>changeHistory("clear"));
 
 async function start() {
   try { courses = (await (await fetch("/api/courses")).json()).filter((c) => SKILLS[c.id]); }
@@ -611,6 +746,7 @@ async function start() {
   try {
     const resume = JSON.parse(sessionStorage.getItem("skilltutor.resume"));
     sessionStorage.removeItem("skilltutor.resume");
+    if (resume?.chat) return resumeChat(resume.chat).catch(err => setStatus(err.message));
     if (resume && resume.skill === skill && course) {
       const lesson = course.lessons.find(l => l.id === resume.lessonId);
       if (lesson) showLesson(lesson);

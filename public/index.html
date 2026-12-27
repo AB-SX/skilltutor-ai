@@ -26,6 +26,36 @@
   #intro button { min-height:44px; padding:8px 16px; border:0; border-radius:24px;
     background:#343242; color:white; font:inherit; font-weight:bold; cursor:pointer }
   #intro button:last-child { background:var(--sun); color:var(--ink) }
+#openHistory { display:flex; align-items:center; gap:7px; margin-left:auto; min-height:44px; }
+header #language { margin-left:0; }
+#historyPanel { margin:0 0 0 auto; width:min(420px,100%); max-width:100%; height:100%; max-height:100%; border:0; padding:20px; color:var(--ink); overflow:auto; overscroll-behavior:contain; }
+#historyPanel::backdrop { background:#141c3080; }
+body:has(#historyPanel[open]) { overflow:hidden; }
+.historyTop { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:16px; }
+#historyPanel button:not(.btn) { background:none; border:0; color:var(--asha); font:inherit; font-weight:600; cursor:pointer; min-height:44px; }
+#historyPanel #closeHistory { font-size:28px; width:44px; border-radius:50%; background:#f3f5f7; }
+#newChat { width:100%; }
+.historyNote { padding:14px; margin:18px 0; background:#edf8f6; border-radius:16px; font-size:14px; }
+.historyNote p { margin:6px 0; }
+.historyNote small,.historyItem small { color:var(--soft); }
+.historyNote input { accent-color:var(--asha); width:18px; height:18px; vertical-align:middle; }
+#historyList h3 { font-size:14px; color:var(--soft); margin:18px 0 4px; }
+.historyItem { border-bottom:1px solid var(--line); padding:8px; }
+.historyItem:has([aria-current=true]) { background:#fff7da; border-radius:12px; }
+#historyPanel .historyItem .openChat { text-align:left; display:block; color:var(--ink); overflow-wrap:anywhere; width:100%; padding:4px 6px; }
+.historyItem small { display:block; font-weight:400; margin-top:4px; }
+#historyPanel .historyItem button { font-size:14px; }
+#historyPanel button.danger { color:#ac3232; }
+#historyPanel button:hover { text-decoration:underline; }
+@media(max-width:700px) {
+  #openHistory span { display:none; }
+  #openHistory { padding:9px; }
+  header { gap:6px; }
+  header #language { padding:7px 4px; max-width:104px; }
+  header .logo { font-size:18px; }
+  header .logo img { width:32px; height:32px; }
+  header #install { order:1; }
+}
 </style>
 </head>
 <body data-skill="contentCreation">
@@ -80,6 +110,10 @@
 <header>
   <a class="logo" href="/"><img src="/img/asha-face.webp" alt="" /><img src="/img/rohan-face.webp" alt="" />SkillTutor AI</a>
   <button type="button" id="install" class="btn go" hidden>Install app</button>
+  <button type="button" id="openHistory" class="btn quiet" aria-haspopup="dialog" aria-controls="historyPanel" aria-label="History / बातचीत" title="History / बातचीत">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>
+    <span data-hi="बातचीत">History</span>
+  </button>
   <select id="language" aria-label="Language / भाषा">
     <option value="en">English</option>
     <option value="bn" lang="bn">বাংলা</option>
@@ -91,6 +125,22 @@
   </select>
   <span id="spend"></span>
 </header>
+
+<dialog id="historyPanel" aria-labelledby="historyTitle">
+  <div class="historyTop">
+    <h2 id="historyTitle" data-hi="मेरी बातचीत">My learning history</h2>
+    <button id="closeHistory" aria-label="Close history / बंद करें" autofocus>×</button>
+  </div>
+  <button id="newChat" class="btn go" data-hi="＋ नई बातचीत">＋ New chat</button>
+  <div class="historyNote">
+    <label><input type="checkbox" id="saveHistory"> <strong data-hi="आगे की बातचीत सहेजें">Save future messages</strong></label>
+    <p data-hi="इस ब्राउज़र का उपयोग करने वाला कोई भी व्यक्ति सहेजे गए संदेश और आवाज़ का लिखित रूप देख सकता है। फ़ोटो और रिकॉर्डिंग नहीं रखी जातीं। आखिरी संदेश के ३० दिन बाद बातचीत मिट जाएगी।">Anyone using this browser can read saved chats. We store text and voice transcripts, never photos or recordings. Chats expire 30 days after the last message.</p>
+    <small data-hi="अधिकतम ३० बातचीत, हर बातचीत में ५० हाल के सवाल और जवाब। लंबे संदेशों पर सीमा कम है।">Up to 30 chats, each with the latest 50 exchanges or fewer for long messages.</small>
+  </div>
+  <div id="historyNotice" role="status"></div>
+  <div id="historyList"></div>
+  <button id="clearHistory" class="danger" hidden data-hi="सभी बातचीत मिटाएँ">Clear all history</button>
+</dialog>
 
 <main>
   <section class="pick">
@@ -156,6 +206,7 @@
             <button type="button" id="send" class="btn"><span data-hi="भेजें">Send</span></button>
           </div>
         </div>
+        <button class="plain" id="historyHint"></button>
         <p id="status" role="status"></p>
       </div>
     </div>
@@ -174,7 +225,7 @@
   </ol>
   <form method="dialog"><button class="btn">Got it</button></form>
 </dialog>
-<script src="/app.js?v=quota1"></script>
+<script src="/app.js?v=history1"></script>
 </body>
 </html>
 

@@ -1,3 +1,4 @@
+import { historyRoutes, savedChat, savedReply } from "../history.js";
 import { registerQuota, getSpend, QuotaError } from "../quota.js";
 import hindi from "../../../config/hindi.json" with { type: "json" };
 // Tutor orchestrator: per-skill Sarvam model routing, personas, image critique,
@@ -170,6 +171,7 @@ let healthCache: { at: number; sarvam: string } | null = null;
 
 export async function tutorRoutes(app: FastifyInstance) {
   registerQuota(app);
+  historyRoutes(app);
   // Safe key/reachability check — never exposes the key. Cached 60 s so it can't be used to hammer Sarvam.
   app.get("/api/health", async () => {
     const key = process.env.SARVAM_API_KEY;
@@ -212,7 +214,7 @@ export async function tutorRoutes(app: FastifyInstance) {
   });
 
   // Text / image tutor chat
-  app.post<{ Body: { language?: string; aloud?: boolean; skill: string; message: string; image?: string; lessonId?: string; sessionId?: string; host?: string } }>(
+  app.post<{ Body: { saveHistory?: boolean; revision?: string; language?: string; aloud?: boolean; skill: string; message: string; image?: string; lessonId?: string; sessionId?: string; host?: string } }>(
     "/api/tutor",
     AI_ROUTE,
     async (req, reply) => {
@@ -229,12 +231,16 @@ export async function tutorRoutes(app: FastifyInstance) {
       if (lessonId != null && !lesson) return reply.code(400).send({ error: "unknown_lesson" });
 
       try {
+        const thread = req.body.saveHistory === true ? await savedChat(req.body).catch(() => null) : undefined;
+        if (thread === null) return reply.code(409).send({ error: "history_changed" });
+        const store = thread ? thread.messages : sessionHistory(sessionId, found.skill);
+        const question = image ? `[photo attached] ${message}` : message;
         if (isFoodSafetyQuestion(found.skill, message)) {
           const answer = await localize(safetyReply(req.body.language), req.body.language);
-          keepReply(sessionId, answer, req.body.language);
-          return { reply: answer, ...await inlineSpeech(answer, req.body) };
+          if (!thread) keepReply(sessionId, answer, req.body.language);
+          return { reply: answer, ...await thread?.append(question, answer), ...await inlineSpeech(answer, req.body) };
         }
-        const store = sessionHistory(sessionId, found.skill);
+
         const content: ChatMessage["content"] = image
           ? [{ type: "text", text: message }, { type: "image_url", image_url: { url: image } }]
           : message;
@@ -244,9 +250,9 @@ export async function tutorRoutes(app: FastifyInstance) {
           { role: "user", content },
         ]);
         const answer = await localize(text, req.body.language);
-        keepReply(sessionId, answer, req.body.language);
-        remember(store, image ? `[photo attached] ${message}` : message, text);
-        return { skill: found.skill, model: found.cfg.tutor, reply: answer, ...await inlineSpeech(answer, req.body), usage };
+        if (!thread) keepReply(sessionId, answer, req.body.language);
+        if (!thread) remember(store, question, text);
+        return { skill: found.skill, model: found.cfg.tutor, reply: answer, ...await thread?.append(question, answer), ...await inlineSpeech(answer, req.body), usage };
       } catch (e) {
         req.log.error(e);
         return upstreamError(reply, e, "tutor_unavailable");
@@ -255,9 +261,11 @@ export async function tutorRoutes(app: FastifyInstance) {
   );
 
   // Reads the session's latest reply aloud. Separate from /api/tutor so the text can be shown at once.
-  app.post<{ Body: { sessionId: string; host?: string } }>("/api/tutor/speak", AI_ROUTE, async (req, reply) => {
+  app.post<{ Body: { sessionId: string; revision?: string; host?: string } }>("/api/tutor/speak", AI_ROUTE, async (req, reply) => {
     const { sessionId, host } = req.body ?? {};
-    const saved = typeof sessionId === "string" ? lastReplies.get(sessionId) : undefined;
+    const saved = req.body?.revision
+      ? await savedReply(sessionId, req.body.revision).catch(() => undefined)
+      : typeof sessionId === "string" ? lastReplies.get(sessionId) : undefined;
     const text = spokenText(saved?.text ?? "");
     if (!text) return reply.code(404).send({ error: "nothing_to_say" });
     try {
@@ -269,7 +277,7 @@ export async function tutorRoutes(app: FastifyInstance) {
   });
 
   // Voice session: audio in -> Saaras STT -> tutor LLM -> Bulbul TTS out
-  app.post<{ Body: { language?: string; aloud?: boolean; skill: string; audioBase64: string; mimeType?: string; lessonId?: string; sessionId?: string; host?: string } }>(
+  app.post<{ Body: { saveHistory?: boolean; revision?: string; language?: string; aloud?: boolean; skill: string; audioBase64: string; mimeType?: string; lessonId?: string; sessionId?: string; host?: string } }>(
     "/api/tutor/voice",
     AI_ROUTE,
     async (req, reply) => {
@@ -288,7 +296,9 @@ export async function tutorRoutes(app: FastifyInstance) {
         const transcript = await stt(audio, AUDIO_MIME_RE.test(mime) ? mime : "audio/webm", "codemix");
         if (!transcript.trim()) return { transcript: "", reply: req.body.language === "hi" ? "सुनाई नहीं दिया। कृपया फिर से बोलें।" : "Sorry, I didn't catch that. Could you say it again?", audio: null };
 
-        const store = sessionHistory(sessionId, found.skill);
+        const thread = req.body.saveHistory === true ? await savedChat(req.body).catch(() => null) : undefined;
+        if (thread === null) return reply.code(409).send({ error: "history_changed" });
+        const store = thread ? thread.messages : sessionHistory(sessionId, found.skill);
         let text: string;
         if (isFoodSafetyQuestion(found.skill, transcript)) {
           text = safetyReply(req.body.language); // same gate as typed chat; no LLM call
@@ -301,9 +311,9 @@ export async function tutorRoutes(app: FastifyInstance) {
         }
         const answer = await localize(text, req.body.language);
         const speech = await inlineSpeech(answer, { ...req.body, aloud: req.body.aloud !== false });
-        keepReply(sessionId, answer, req.body.language);
-        remember(store, transcript, text);
-        return { transcript, reply: answer, audio: null, ...speech };
+        if (!thread) keepReply(sessionId, answer, req.body.language);
+        if (!thread) remember(store, transcript, text);
+        return { transcript, reply: answer, audio: null, ...await thread?.append(transcript, answer), ...speech };
       } catch (e) {
         req.log.error(e);
         return upstreamError(reply, e, "voice_unavailable");

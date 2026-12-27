@@ -39,7 +39,7 @@ export function registerQuota(app: FastifyInstance) {
     const cookie = req.headers.cookie?.match(/(?:^|;\s*)st_learner=([a-f0-9-]{36})\.([a-f0-9]{64})(?:;|$)/);
     const valid = cookie && sign("id:" + cookie[1]) === cookie[2];
     const id = valid ? cookie[1] : randomUUID();
-    if (!valid) {
+    if (!valid || req.url.startsWith("/api/history") || req.url.startsWith("/api/tutor")) {
       const secure = process.env.VERCEL || req.protocol === "https" ? "; Secure" : "";
       reply.header("Set-Cookie", "st_learner=" + id + "." + sign("id:" + id) +
         "; Path=/api; HttpOnly; SameSite=Lax; Max-Age=2592000" + secure);
@@ -150,4 +150,23 @@ export async function paid<T>(estimate: number, operation: () => Promise<T>, act
     await adjust(cost - hold, false).catch(() => console.warn("Quota settlement unavailable"));
   }
   return data;
+}
+
+// History and quotas use the same signed learner cookie, never the network or a client ID.
+export function learnerKey() {
+  const learner = context.getStore();
+  if (!learner) throw unavailable();
+  return sign("history:" + learner.user);
+}
+
+export async function historyCommand(...args: (string | number)[]) {
+  if (!url?.startsWith("https://") || !token) throw unavailable();
+  const response = await fetch(url, {
+    method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(args), signal: AbortSignal.timeout(3500), redirect: "error",
+  });
+  if (!response.ok) throw unavailable();
+  const data = await response.json() as {result?: unknown};
+  if (data.result === undefined) throw unavailable();
+  return data.result;
 }
