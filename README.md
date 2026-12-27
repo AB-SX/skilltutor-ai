@@ -1,9 +1,42 @@
-# SkillTutor AI v1.0
+# SkillTutor AI
 
-An AI **tutor** app for **content creation, photography, and cooking** — chat, voice, image critique,
-submissions with feedback, and AI-assembled tutoring videos. One **Sarvam AI** key covers every model.
+Learn cooking, photography or content creation with Asha and Rohan, then show them your work or ask a question aloud.
 
-## Run
+**Learn a New Skill, Resolution 04** · [Open SkillTutor](https://skilltutor-ai.vercel.app) · [Watch the story video](https://skilltutor-ai.vercel.app/story-promo.mp4)
+
+| Choose a skill | Watch a lesson | Ask Asha in Hindi |
+| --- | --- | --- |
+| ![The three skills on the home screen](docs/screenshots/home.jpg) | ![Asha and Rohan teaching knife skills](docs/screenshots/lesson.jpg) | ![Asha explains in Hindi why evenly cut vegetables cook together](docs/screenshots/hindi.jpg) |
+
+**Deployment status** · [Preview build](https://skilltutor-bwgyxpci2-chandragupt-s-projects.vercel.app) (Vercel access may be required). The all-skill mic, Prism scores and regional replies are awaiting production verification. Bengali, Tamil, Telugu, Marathi and Kannada apply to tutor replies. Lesson playback stays in English or Hindi.
+
+## Try it in 60 seconds
+
+1. [Open the app](https://skilltutor-ai.vercel.app), watch or skip the intro, and choose **Cooking**.
+2. Select **1 · Knife skills and mise en place** and press **Play lesson**.
+3. Pause the video. Tap **Speak**, allow the microphone, ask “Why should I cut vegetables the same size?” and tap **Stop and send**.
+4. Switch to **हिन्दी**. Tap **पाठ शुरू करें** for narration or ask Asha “सब्ज़ियाँ एक ही आकार में क्यों काटें?”
+
+## What's new here
+
+- **Two teachers share the board.** Sarvam writes a scene around a familiar mistake. Asha and Rohan take turns explaining it, each with a distinct voice.
+- **Hindi lessons have their own narration.** Learners can pause, replay a line or move ahead as the characters speak.
+- **Hands-free tutoring.** Ask aloud in any of the three skills and hear the answer while you practise. Tap once to record and again to send, or let the 30-second recording finish.
+
+Choose **Get feedback on my work** to see written suggestions and a score out of 10 for each lesson key point. For photos, Prism scores the tutor’s written observations. If scoring fails, the written feedback still appears.
+
+## How Sarvam powers it
+
+| Product | What it does | Where it runs |
+| --- | --- | --- |
+| Sarvam 105B | Writes lesson scripts and coaches content creation. Cooking uses the conversations variant. | [Script generator](src/video/generate-script.ts), [tutor routes](src/server/routes/tutor.ts) |
+| Token Factory | Serves chat completions, including GLM 5.3 Flash for photography. | [chat](src/server/sarvam/client.ts), [model selection](config/models.json) |
+| Saaras v4 | Transcribes a recorded question. | [stt](src/server/sarvam/client.ts) |
+| Bulbul v4 Flash | Voices the characters, Hindi lesson lines and spoken answers. | [Narration](src/video/narrate.ts), [speak](src/server/routes/tutor.ts), [tts](src/server/sarvam/client.ts) |
+| Mayura | Translates English drafts into the selected regional language. | [localize](src/server/routes/tutor.ts), [translateColloquial](src/server/sarvam/client.ts) |
+| Prism | Scores all four key points in one Decisions API call. Each expected level from 0–5 is scaled to 0–10. | [scoreSubmission](src/server/sarvam/client.ts), [lesson criteria](src/server/routes/rubrics.ts) |
+
+## Developer setup
 
 Requires Node 20.12 or newer (`.env` is loaded with Node's built-in `process.loadEnvFile`).
 
@@ -18,24 +51,9 @@ Before deploying anywhere public, set `BASIC_AUTH_USER` and `BASIC_AUTH_PASS` (a
 hosting proxy). Without them the server is open, and anyone who finds it can spend your Sarvam credits.
 Per-IP rate limits and a daily ₹ spend limit apply either way (see `.env.example`).
 
-Open the web app: pick a skill → pick a lesson → chat / attach a photo / 🎙 voice (cooking) → submit for feedback.
+Run `node --import tsx --test tests/tutor.test.mjs` to exercise the tutor routes with simulated Sarvam responses. The spend meter is per process. Multiple serverless instances can exceed a single instance’s daily limit.
 
-## Models used (all from `config/models.json`)
-
-| Feature | Model |
-|---|---|
-| Content-creation tutor, scripts, explanations, video scripts | `sarvam-105b` (deep pass: `glm5.3`) |
-| Photography image critique | `glm5.3-flash` (portfolio: `kimi-k3.1-pro`) |
-| Cooking voice tutor | `sarvam-105b-conversations` + Saaras v4 (STT, codemix) + Bulbul v4 Flash (TTS) |
-| Scores/labels | Sarvam Prism |
-| Translation (Hinglish) | Mayura · formal: Sarvam-Translate |
-| Video localization | Sarvam Dubbing API |
-| Embeddings (optional, later) | EmbeddingGemma 2 |
-
-## Docs
-
-`docs/DESIGN.md` (full design + 5-day sprint + ₹1,000 budget) · `docs/API.md` · `docs/VIDEO-PIPELINE.md` ·
-`docs/SPRINT-1000-CREDITS.md` · `docs/DEPLOY.md` (free hosting: Fly.io Chennai / Render / Railway / Oracle Always-Free, Supabase, Cloudflare R2) · `docs/CURRICULUM.md`
+See the [curriculum](docs/CURRICULUM.md), [API](docs/API.md), [video pipeline](docs/VIDEO-PIPELINE.md) and [deployment guide](docs/DEPLOY.md).
 
 ## Web app
 
@@ -76,4 +94,4 @@ Videos are in English (`video.language`; `"hinglish"` also works), voiced by two
 set per language in `video.voices`; mouths move with the narration and subtitles run along the bottom.
 A 1-minute video renders in about 15 seconds.
 Characters' names are in `video.characters`; set `video.style` to `"slides"` for the plain
-caption-slide videos instead. `video:dub` is not finished yet (see `src/video/dub.ts`).
+caption-slide videos instead.
