@@ -39,6 +39,7 @@ body:has(#historyPanel[open]) { overflow:hidden; }
 .historyNote p { margin:6px 0; }
 .historyNote small,.historyItem small { color:var(--soft); }
 .historyNote input { accent-color:var(--asha); width:18px; height:18px; vertical-align:middle; }
+.historyItem form input { width:100%; font:inherit; border:1px solid var(--asha); border-radius:10px; padding:10px; }
 #historyList h3 { font-size:14px; color:var(--soft); margin:18px 0 4px; }
 .historyItem { border-bottom:1px solid var(--line); padding:8px; }
 .historyItem:has([aria-current=true]) { background:#fff7da; border-radius:12px; }
@@ -225,7 +226,7 @@ body:has(#historyPanel[open]) { overflow:hidden; }
   </ol>
   <form method="dialog"><button class="btn">Got it</button></form>
 </dialog>
-<script src="/app.js?v=history2"></script>
+<script src="/app.js?v=history3"></script>
 </body>
 </html>
 

@@ -59,7 +59,7 @@ export async function chat(model: string, messages: ChatMessage[], interactive =
       headers: { "content-type": "application/json", "api-subscription-key": KEY },
       // Leave the response budget for visible text on short interactive turns.
       body: JSON.stringify({ model, messages, max_tokens,
-        reasoning_effort: interactive && model === "sarvam-105b" ? null : undefined }),
+        reasoning_effort: interactive && model === "sarvam-105b" ? "none" : undefined }),
     });
     if (!res.ok) throw new Error(`llm_${res.status}`);
     const data = (await res.json()) as any;

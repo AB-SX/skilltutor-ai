@@ -688,8 +688,26 @@ async function historyTask(task) {
   } catch (err) { notice.textContent = err.message || ERRORS.history_unavailable; }
   finally { $("newChat").disabled = saving.disabled = $("closeHistory").disabled = false; panel.removeAttribute("aria-busy"); }
 }
-async function changeHistory(action, row) {
-  const title = action === "rename" ? prompt(words("Chat title","बातचीत का नाम"),row.title)?.trim() : undefined;
+function editTitle(item, row) {
+  const input = el("input",{value:row.title, maxLength:80, required:true});
+  input.setAttribute("aria-label",words("Chat title","बातचीत का नाम"));
+  const cancel = el("button",{type:"button",textContent:words("Cancel","रद्द करें")});
+  const saveButton = el("button",{type:"submit",textContent:words("Save","सहेजें")});
+  const form = el("form",{},[input,saveButton,cancel]);
+  const original = Array.from(item.children);
+  cancel.onclick = () => { item.replaceChildren(...original); original[0].focus(); };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const title = input.value.trim();
+    if (!title) { input.focus(); return; }
+    if (title === row.title) return cancel.click();
+    historyTask(()=>changeHistory("rename",row,title));
+  };
+  item.replaceChildren(form);
+  input.focus();
+  input.select();
+}
+async function changeHistory(action, row, title) {
   if (action === "rename") {
     if (!title || title === row.title) return;
     if (title.length > 80) throw new Error(words("Use 80 characters or fewer.","८० अक्षर तक लिखें।"));
@@ -723,7 +741,10 @@ async function loadHistory() {
     open.append(el("small",{textContent:meta}));
     if (row.id === sessionId) open.setAttribute("aria-current","true");
     const action = (name,text) => el("button",{textContent:text,className:name==="delete"?"danger":"",onclick:()=>historyTask(()=>changeHistory(name,row))});
-    list.append(el("div",{className:"historyItem"},[open, action("rename",words("Rename","नाम बदलें")),action("delete",words("Delete","मिटाएँ"))]));
+    const item = el("div",{className:"historyItem"});
+    const rename = el("button",{textContent:words("Rename","नाम बदलें"),onclick:()=>editTitle(item,row)});
+    item.append(open,rename,action("delete",words("Delete","मिटाएँ")));
+    list.append(item);
   }
   $("clearHistory").hidden = !rows.length;
 }
