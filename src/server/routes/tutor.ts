@@ -248,7 +248,7 @@ export async function tutorRoutes(app: FastifyInstance) {
           { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}\n${hostPrompt(findHost(host))}\n${languagePrompt(req.body.language)}` },
           ...(store ?? []),
           { role: "user", content },
-        ]);
+        ], true);
         const answer = await localize(text, req.body.language);
         if (!thread) keepReply(sessionId, answer, req.body.language);
         if (!thread) remember(store, question, text);
@@ -307,7 +307,7 @@ export async function tutorRoutes(app: FastifyInstance) {
             { role: "system", content: `${PERSONAS[found.skill]}\n${lessonContext(lesson)}\n${hostPrompt(findHost(host))}\n${languagePrompt(req.body.language)}` },
             ...(store ?? []),
             { role: "user", content: transcript },
-          ]));
+          ], true));
         }
         const answer = await localize(text, req.body.language);
         const speech = await inlineSpeech(answer, { ...req.body, aloud: req.body.aloud !== false });

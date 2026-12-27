@@ -46,7 +46,7 @@ export interface ChatMessage {
 }
 
 /** Chat completion against any Token Factory model. Returns text + usage for metering. */
-export async function chat(model: string, messages: ChatMessage[]): Promise<{ text: string; usage: any }> {
+export async function chat(model: string, messages: ChatMessage[], interactive = false): Promise<{ text: string; usage: any }> {
   const [input, output] = PRICES_INR[model] ?? PRICES_INR["sarvam-105b"];
   const max_tokens = 2048;
   // Reserve UTF-8 bytes plus template overhead and a vision allowance, then use billed tokens.
@@ -57,13 +57,17 @@ export async function chat(model: string, messages: ChatMessage[]): Promise<{ te
     const res = await fetch(`${LLM_BASE}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", "api-subscription-key": KEY },
-      body: JSON.stringify({ model, messages, max_tokens }),
+      // Leave the response budget for visible text on short interactive turns.
+      body: JSON.stringify({ model, messages, max_tokens,
+        reasoning_effort: interactive && model === "sarvam-105b" ? null : undefined }),
     });
     if (!res.ok) throw new Error(`llm_${res.status}`);
     const data = (await res.json()) as any;
     return data;
   }, d => d.usage?.prompt_tokens * input + d.usage?.completion_tokens * output);
-  return { text: data.choices[0].message.content, usage: data.usage };
+  const text = data.choices?.[0]?.message?.content;
+  if (typeof text !== "string" || !text.trim()) throw new Error("empty_tutor_reply");
+  return { text, usage: data.usage };
 }
 
 /** Max size of one voice clip. The REST endpoint takes at most 30 s; 30 s of browser Opus is well under this. */

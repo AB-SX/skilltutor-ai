@@ -670,7 +670,7 @@ async function resumeChat(id) {
   $("chat").replaceChildren();
   for (const turn of row.turns) {
     addMsg("user", turn.user);
-    addMsg("tutor", turn.reply, turn.host);
+    addMsg("tutor", turn.reply || ERRORS.tutor_unavailable.replace("{name}", NAMES[host]), turn.host);
   }
   if (revision) addVoice($("chat").lastElementChild);
   focusChat();
@@ -718,7 +718,7 @@ async function loadHistory() {
     const label = row.updated >= today ? words("Today","आज") : row.updated >= yesterday ? words("Yesterday","कल") : words("Earlier","पहले");
     if (group !== label) list.append(el("h3",{textContent:label}));
     group = label;
-    const meta = [SKILLS[row.skill].title, row.language.toUpperCase(), new Date(row.updated).toLocaleString(hi?"hi-IN":"en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})].join(" · ");
+    const meta = [SKILLS[row.skill].title || courses.find(c => c.id === row.skill)?.title || row.skill, row.language.toUpperCase(), new Date(row.updated).toLocaleString(hi?"hi-IN":"en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})].join(" · ");
     const open = el("button",{className:"openChat",textContent:row.title,onclick:()=>historyTask(()=>resumeChat(row.id))});
     open.append(el("small",{textContent:meta}));
     if (row.id === sessionId) open.setAttribute("aria-current","true");

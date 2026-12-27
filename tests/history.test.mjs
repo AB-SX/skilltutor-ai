@@ -11,13 +11,14 @@ test("opt-in history across instances, signed ownership, stale tabs and removal"
     await app.register(tutorRoutes);
     t.after(() => app.close());
   }
+  let empty = false;
   const db = new Map(), prompts = [];
   const result = value => Response.json({result:value});
   t.mock.method(globalThis,"fetch",async (url,{body}) => {
     if (url.endsWith("/speech-to-text")) return Response.json({transcript:"More tips?"});
     if (url.endsWith("/chat/completions")) {
       prompts.push(JSON.parse(body).messages);
-      return Response.json({choices:[{message:{content:"Use a tripod."}}]});
+      return Response.json({choices:[{message:{content:empty ? null : "Use a tripod."}}]});
     }
     if (url.endsWith("/translate")) return Response.json({translated_text:"டிரைபாட் பயன்படுத்துங்கள்."});
     assert.equal(url,redis);
@@ -72,5 +73,7 @@ test("opt-in history across instances, signed ownership, stale tabs and removal"
   await post(a,"/api/tutor",{...body,sessionId:"second-thread"});
   assert.equal(db.size,2);
   await history("clear");
+  empty = true;
+  assert.equal((await post(a,"/api/tutor",body)).error,"tutor_unavailable");
   assert.equal(db.size,0);
 });
