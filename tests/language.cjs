@@ -6,11 +6,11 @@ const {stripTypeScriptTypes} = require("node:module");
 async function backendTest(){
   const inputs = [], routes = new Map();
   const ids = ["photography","cooking","contentCreation"];
-  const config={skills:Object.fromEntries(ids.map(skill=>[skill,{tutor:skill,stt:skill==="cooking"?"test":undefined}])),video:{voices:{english:{tutor:"test",learner:"test",ttsLanguageCode:"en-IN"}}}};
+  const config={replyVoices:{},skills:Object.fromEntries(ids.map(skill=>[skill,{tutor:skill,stt:skill==="cooking"?"test":undefined}])),video:{voices:{english:{tutor:"test",learner:"test",ttsLanguageCode:"en-IN"}}}};
   const fakeApp = {get(path,...args){routes.set("GET "+path,args.at(-1));},post(path,...args){routes.set(path,args.at(-1));}};
-  const context = vm.createContext({process:{env:{}},Buffer, config, MAX_AUDIO_BYTES:1e6, chatSessions:new Map(), submissions:[], courses:ids.map(id=>({id,lessons:[{id:id+"-1",title:id+" lesson"}]})), chat:async(model,messages)=>{inputs.push({model,messages:structuredClone(messages)});return {text:"reply "+model,usage:{}};},stt:async()=>"voice cooking question",tts:async()=>"audio",getSpend:()=>({}),globalThis:null});
+  const context = vm.createContext({process:{env:{}},Buffer, config, registerQuota:()=>{},QuotaError:Error,rubrics:new Map([["cooking-1",["topic"]]]),scoreSubmission:async()=>({topic:8}), MAX_AUDIO_BYTES:1e6, chatSessions:new Map(), submissions:[], courses:ids.map(id=>({id,lessons:[{id:id+"-1",title:id+" lesson"}]})), chat:async(model,messages)=>{inputs.push({model,messages:structuredClone(messages)});return {text:"reply "+model,usage:{}};},stt:async()=>"voice cooking question",tts:async()=>"audio",getSpend:()=>({}),globalThis:null});
   let source=fs.readFileSync("src/server/routes/tutor.ts","utf8").replace(/^import .*;\s*$/gm,"");
-  source=stripTypeScriptTypes(source,{mode:"transform"}).replace(/export /g,"");
+  source=stripTypeScriptTypes(source,{mode:"strip"}).replace(/export /g,"");
   await vm.runInContext(source+"\ntutorRoutes(fakeApp)",Object.assign(context,{fakeApp}));
   const makeReply=()=>({status:200,code(n){this.status=n;return this;},send(value){return value;}});
   const ask=async(skill,message)=>routes.get("/api/tutor")({body:{skill,message,lessonId:skill+"-1",sessionId:"same-tab-session"},log:{error:console.error}},makeReply());
@@ -62,7 +62,7 @@ async function backendTest(){
 
 async function frontendTest(){
   class Elem{
-    constructor(){this.children=[];this.dataset={};this.style={};this.attrs={};this.value="";this.disabled=false;this.hidden=false;this.classList={add:()=>{},remove:()=>{}};this.files=[];}
+    constructor(){this.options=[{value:"en"},{value:"hi"}];this.children=[];this.dataset={};this.style={};this.attrs={};this.value="";this.disabled=false;this.hidden=false;this.classList={add:()=>{},remove:()=>{}};this.files=[];}
     append(...c){this.children.push(...c);}
     prepend(...c){this.children.unshift(...c);}
     appendChild(c){this.append(c);return c;}
@@ -78,7 +78,7 @@ async function frontendTest(){
   const skills=["photography","cooking","contentCreation"].map(id=>Object.assign(new Elem(),{dataset:{skill:id}}));
   const requests=[];let seq=0;
   const context=vm.createContext({document:{getElementById:get,createElement:()=>new Elem(),createElementNS:()=>new Elem(),body:new Elem(),querySelectorAll:selector=>selector.includes(".skill")?skills:[],querySelector:()=>null},crypto:{randomUUID:()=> "session-"+(++seq)},localStorage:{getItem:()=>null,setItem:()=>{}},navigator:{userAgent:"test"},window:{},MediaRecorder:function(){},matchMedia:()=>({matches:false}),addEventListener:()=>{},clearInterval:()=>{},clearTimeout:()=>{},setInterval:()=>{},fetch:async(url,opts)=>{if(opts){const body=JSON.parse(opts.body);requests.push({url,body});return {ok:true,json:async()=> url==="/api/submissions"?{feedback:"feedback"}:{reply:"reply "+body.skill}};}if(url==="/api/spend")return {ok:true,json:async()=>({spentInr:0})};const id=url.split("/").at(-1);return {ok:true,json:async()=>({id,title:id,lessons:[{id:id+"-1",title:"lesson",videoUrl:"test"}]})};}});
-  const source=fs.readFileSync("public/app.js","utf8").replace(/start\(\); refreshSpend\(\); setInterval\(refreshSpend, 15000\);/,"");
+  const source=fs.readFileSync("public/app.js","utf8").replace(/start\(\); refreshSpend\(\);[\s\S]*$/,"");
   vm.runInContext(source,context);
   // Disable actual audio and mock only rendering details not relevant to routing.
   get("aloud").checked=false;

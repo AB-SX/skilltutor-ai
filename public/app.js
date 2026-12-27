@@ -58,9 +58,27 @@ function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value
 const savedLanguage = load("skilltutor.language", "en");
 const language = Array.from($("language").options).some(o => o.value === savedLanguage) ? savedLanguage : "en";
 const hi = language === "hi";
-ERRORS.daily_limit_reached = hi
-  ? "आज की एआई सीमा पूरी हो गई है। आप वीडियो देख सकते हैं। सवाल कल फिर पूछें।"
-  : "We've reached today's AI limit. You can still watch lesson videos and ask again tomorrow.";
+const quotaLabels = {
+  daily_limit_reached: hi ? "आज का साझा एआई बजट इस अनुरोध के लिए कम है।" : "SkillTutor’s shared AI budget is too low for this request.",
+  user_limit_reached: hi ? "इस ब्राउज़र का आज का एआई बजट इस अनुरोध के लिए कम है।" : "This request exceeds your remaining daily AI allowance.",
+  network_limit_reached: hi ? "इस नेटवर्क की आज की एआई सीमा पूरी हो गई है।" : "This request exceeds the daily AI allowance for this network.",
+};
+function resetLabel(data) {
+  const when = new Date(data.resetAt);
+  if (!Number.isFinite(when.getTime())) return "";
+  return when.toLocaleString(hi ? "hi-IN" : "en-IN", { day: "numeric", month: "short",
+    hour: "numeric", minute: "2-digit", hour12: true, timeZone: data.timeZone, timeZoneName: "short" });
+}
+function quotaMessage(data) {
+  if (data?.error === "quota_unavailable") return hi
+    ? "एआई बजट की जाँच नहीं हो सकी। थोड़ी देर में फिर कोशिश करें।"
+    : "We couldn't check your AI allowance. Please try again shortly. Lesson videos still work.";
+  if (!data || !Object.hasOwn(quotaLabels, data.error)) return "";
+  const reset = resetLabel(data);
+  return quotaLabels[data.error] + (hi
+    ? " सीमा " + reset + " पर फिर शुरू होगी। आप वीडियो देख सकते हैं।"
+    : " Resets " + reset + ". You can still watch lesson videos.");
+}
 ERRORS.score_unavailable = hi ? "अभी अंक उपलब्ध नहीं हैं।" : "Scores are unavailable right now. Your feedback is above.";
 $("language").value = language;
 $("language").onchange = () => {
@@ -110,7 +128,9 @@ async function post(url, body) {
     const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, language, aloud: $("aloud").checked }) });
     const d = await r.json().catch(() => ({}));
     if (r.ok) return d;
-    if (r.status === 429 && d.error !== "daily_limit_reached") return { error: "That was a lot of messages at once. Wait a minute, then try again." };
+    const notice = quotaMessage(d);
+    if (notice) return { code: d.error, error: notice, quota: true };
+    if (r.status === 429) return { error: "That was a lot of messages at once. Wait a minute, then try again." };
     return { code: d.error, error: ERRORS[d.error]?.replace("{name}", NAMES[host]) ?? "Something went wrong. Please try again." };
   } catch {
     return { error: "SkillTutor can't be reached. Check that the server is running, then try again." };
@@ -118,7 +138,16 @@ async function post(url, body) {
 }
 
 async function refreshSpend() {
-  try { const s = await (await fetch("/api/spend")).json(); $("spend").textContent = `AI used today: ₹${s.spentInr}`; } catch {}
+  const meter = $("spend");
+  try {
+    const s = await (await fetch("/api/spend", { cache: "no-store" })).json();
+    if (!Number.isFinite(s.remainingInr)) throw new Error();
+    meter.textContent = (hi ? "शेष ₹" : "₹") + s.remainingInr.toFixed(2) + (hi ? "" : " left today");
+    meter.title = (hi ? "सीमा फिर शुरू होगी " : "Resets ") + resetLabel(s);
+  } catch {
+    meter.textContent = hi ? "बजट उपलब्ध नहीं" : "Allowance unavailable";
+    meter.title = "";
+  }
 }
 
 // ---- skills ----
@@ -259,7 +288,7 @@ async function narrate(index) {
     if (!clips.has(key)) {
       const result = await post("/api/lesson-audio", { lessonId, line: index });
       if (token !== generation) return;
-      if (result.code === "daily_limit_reached") setStatus(result.error);
+      if (result.quota) setStatus(result.error);
       if (!result.audio) throw new Error("unavailable");
       clips.set(key, result.audio);
       refreshSpend();
@@ -495,6 +524,7 @@ $("send").onclick = async () => {
   clearImage();
   const say = addVoice(addMsg("tutor", d.reply), d.audio);
   if ($("aloud").checked && d.audio !== null) say();
+  else if (d.quota) setStatus(quotaMessage(d.quota));
   else if (d.audio === null) setStatus(hi ? "आवाज़ उपलब्ध नहीं है। जवाब ऊपर पढ़ें।" : "Audio unavailable. You can read the answer above.");
 };
 $("msg").onkeydown = (e) => {
@@ -514,7 +544,7 @@ $("submit").onclick = async () => {
   $("msg").value = ""; clearImage();
   const scores = d.score
     ? Object.entries(d.score).map(([criterion, value]) => value + "/10 · " + criterion).join("\n")
-    : ERRORS[d.scoreError] || ERRORS.score_unavailable;
+    : quotaMessage(d.quota) || ERRORS[d.scoreError] || ERRORS.score_unavailable;
   const review = d.feedback + "\n\n" + (hi ? "प्रिज़्म के अंक\n" : "Prism scores\n") + scores;
   addMsg("tutor", (hi ? "आपके लिए सुझाव\n" : "Feedback on your work:\n") + review);
   $("subsCard").hidden = false;
@@ -563,6 +593,7 @@ $("mic").onclick = async () => {
     const msg = addMsg("tutor", d.reply);
     if (d.audio && $("aloud").checked) addVoice(msg, d.audio)();
     else if (d.transcript) addVoice(msg, d.audio);
+    if (d.quota) setStatus(quotaMessage(d.quota));
   };
   recorder.start();
   $("language").disabled = true;
@@ -602,5 +633,6 @@ $("install").onclick = async () => {
   try { await prompt.prompt(); } catch { $("install").hidden = false; }
 };
 
-start(); refreshSpend(); setInterval(refreshSpend, 15000);
+start(); refreshSpend();
+setInterval(() => { if (!document.hidden) refreshSpend(); }, 300000);
 

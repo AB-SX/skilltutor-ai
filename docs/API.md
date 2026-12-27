@@ -5,7 +5,7 @@ Base: `http://localhost:3000` (or deployed URL). The Sarvam key never leaves the
 | Endpoint | Method | Body | Purpose |
 |---|---|---|---|
 | `/api/health` | GET | — | `{sarvam: "reachable"|"key_missing"|...}`, today's spend. Never exposes the key |
-| `/api/spend` | GET | — | `{day, spentInr}` — credit-burn meter |
+| `/api/spend` | GET | — | `{day, spentInr, userSpentInr, userLimitInr, remainingInr, resetAt, timeZone, storage}` — credit-burn meter |
 | `/api/courses` | GET | — | 3 skills with lesson counts |
 | `/api/courses/:id` | GET | — | full course with lessons |
 | `/api/tutor` | POST | `{skill, message, image?, lessonId?, sessionId?, host?}` | text/image tutor chat; routes to the skill's model; `image` = `data:image/...;base64` URL (photography critique). With a `sessionId` the last 6 messages are kept as context |
@@ -18,7 +18,7 @@ Skills: `contentCreation` (text), `photography` (image), `cooking` (voice).
 Errors are sanitized (`tutor_unavailable`, 502); keys/photos are redacted from logs.
 `sessionId`: 8–64 chars of `[A-Za-z0-9_-]` (the web client sends a random UUID per tab).
 Other errors: 400 for invalid input (`unknown_skill`, `unknown_lesson`, `invalid_image`, ...), 401 when basic auth is set and missing,
-413 `audio_too_long`, 429 when a per-IP rate limit is hit, 503 `daily_limit_reached` when the daily ₹ limit is spent.
+413 `audio_too_long`, 429 for short-term rate limits or insufficient daily allowance. Daily errors are `user_limit_reached`, `network_limit_reached` and `daily_limit_reached`. These include an ISO `resetAt`, `timeZone` and a Retry-After header. A 503 `quota_unavailable` means the counter could not be checked. If only optional audio or scoring fails, the successful reply carries `quota` with the same error details. Retain the HttpOnly `st_learner` cookie across API calls.
 
 # Video pipeline
 

@@ -51,7 +51,13 @@ Before deploying anywhere public, set `BASIC_AUTH_USER` and `BASIC_AUTH_PASS` (a
 hosting proxy). Without them the server is open, and anyone who finds it can spend your Sarvam credits.
 Per-IP rate limits and a daily ₹ spend limit apply either way (see `.env.example`).
 
-Run `node --import tsx --test tests/tutor.test.mjs` to exercise the tutor routes with simulated Sarvam responses. The spend meter is per process. Multiple serverless instances can exceed a single instance’s daily limit.
+Run `node --import tsx --test tests/*.test.mjs` to exercise the tutor routes and quota logic with simulated providers.
+
+### Daily AI allowance
+
+The header shows how much estimated AI use is left for this browser today. The allowance resets at midnight India time by default. All skills share the same allowance. A signed cookie identifies each browser for 30 days. Devices and browsers are separate because the app has no learner accounts. A second limit applies to browsers sharing a public IP address.
+
+Production requires Upstash Redis. Connect it before deploying and review the [limits and failure behaviour](docs/DEPLOY.md#daily-quotas).
 
 See the [curriculum](docs/CURRICULUM.md), [API](docs/API.md), [video pipeline](docs/VIDEO-PIPELINE.md) and [deployment guide](docs/DEPLOY.md).
 

@@ -27,9 +27,16 @@ Good to know:
 - Anyone who has a video's address can watch it. Basic auth covers the API, not the page files or the videos.
 - The free Hobby plan includes 1 GB of Blob storage and 10 GB of video traffic a month (about 2,700 full lesson views).
   Above that, Blob is blocked for 30 days rather than billed.
-- **The daily spend limit is weaker on Vercel**: the total can't be saved to disk, so each server instance counts from
-  zero. Chat memory and submissions are also per instance. Always set basic auth, and move these to a database before
-  opening the app to the public.
+- Chat memory and submissions are still per instance.
+
+## Daily quotas
+
+Connect Upstash Redis to Production and Preview before deploying. Supply `KV_REST_API_URL` and the server-side write token `KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_*` equivalents). Never expose these values to browser code. The same database shares the budget between deployments, including previews. Check `/api/spend` for `storage` equal to `redis`. The first Redis day starts at zero because historical instance totals cannot be combined reliably.
+
+- Site budget follows `DAILY_SPEND_LIMIT_INR` (₹50 fallback). Browser and public IP limits default to ₹15 and ₹60 via `USER_DAILY_LIMIT_INR` and `NETWORK_DAILY_LIMIT_INR`. Set the latter with shared classroom networks in mind. A user who changes browsers or networks can have more than one identity.
+- The counter stores daily pseudonymous keys and integer millionths of a rupee. A Redis script checks all three limits before reserving funds. Chat and Prism settle reported usage. Audio input reserves a 30-second clip and speech and translation charge by character. This estimates provider charges. Unknown outcomes can retain reservations, and unexpectedly high token usage can exceed an estimate. Keep provider-side spending controls enabled.
+- A new day starts at midnight in `SPEND_TZ` (default Asia/Kolkata). Old counters expire one hour later to allow pending settlements. Each budget error includes the reset time. An unavailable meter blocks new paid operations while prebuilt videos remain available.
+- Local development without Redis uses `SPEND_FILE` for one process only. CLI jobs have no learner identity. Production and Vercel never fall back to that file.
 
 ## Frontend separately (if you split later)
 - **Vercel** / **Netlify** / **Cloudflare Pages** — free static hosting with GitHub integration; point API calls at the backend URL (CORS needed).

@@ -1,9 +1,10 @@
+import { registerQuota, getSpend, QuotaError } from "../quota.js";
 import hindi from "../../../config/hindi.json" with { type: "json" };
 // Tutor orchestrator: per-skill Sarvam model routing, personas, image critique,
 // voice sessions (Saaras in -> LLM -> Bulbul out), submissions, health, spend.
 import { FastifyInstance, FastifyReply } from "fastify";
 import { rubrics } from "./rubrics.js";
-import { scoreSubmission, translateColloquial, chat, stt, tts, config, getSpend, MAX_AUDIO_BYTES, type ChatMessage } from "../sarvam/client.js";
+import { scoreSubmission, translateColloquial, chat, stt, tts, config, MAX_AUDIO_BYTES, type ChatMessage } from "../sarvam/client.js";
 import { courses, submissions, chatSessions, type Lesson } from "../seed.js";
 
 const PERSONAS: Record<string, string> = {
@@ -145,16 +146,22 @@ function speak(text: string, host: Host, language?: string): Promise<string> {
 }
 
 function upstreamError(reply: FastifyReply, e: unknown, code: string) {
-  if (e instanceof Error && e.message === "daily_spend_limit_reached") {
-    return reply.code(503).send({ error: "daily_limit_reached" });
+  if (e instanceof QuotaError) {
+    if (!e.resetAt) return reply.code(503).send(e.details());
+    return reply.header("Retry-After", Math.max(1, Math.ceil((Date.parse(e.resetAt) - Date.now()) / 1000)))
+      .code(429).send(e.details());
   }
   return reply.code(502).send({ error: code });
 }
 
 // Return audio in the same invocation so serverless routing cannot lose the reply.
 async function inlineSpeech(text: string, body: { language?: string; aloud?: boolean; host?: string }) {
-  if (body.aloud !== true) return undefined;
-  return speak(spokenText(text), findHost(body.host), body.language).catch(() => null);
+  if (body.aloud !== true) return {};
+  try {
+    return { audio: await speak(spokenText(text), findHost(body.host), body.language) };
+  } catch (e) {
+    return { audio: null, quota: e instanceof QuotaError ? e.details() : undefined };
+  }
 }
 
 // Keys come exclusively from the fixed catalogue. Share concurrent syntheses and retry failures.
@@ -162,10 +169,11 @@ const narration = new Map<string, Promise<string>>();
 let healthCache: { at: number; sarvam: string } | null = null;
 
 export async function tutorRoutes(app: FastifyInstance) {
+  registerQuota(app);
   // Safe key/reachability check — never exposes the key. Cached 60 s so it can't be used to hammer Sarvam.
   app.get("/api/health", async () => {
     const key = process.env.SARVAM_API_KEY;
-    if (!key) return { sarvam: "key_missing", spend: getSpend() };
+    if (!key) return { sarvam: "key_missing", spend: await getSpend() };
     if (!healthCache || Date.now() - healthCache.at > 60_000) {
       let sarvam: string;
       try {
@@ -177,7 +185,7 @@ export async function tutorRoutes(app: FastifyInstance) {
       }
       healthCache = { at: Date.now(), sarvam };
     }
-    return { sarvam: healthCache.sarvam, spend: getSpend() };
+    return { sarvam: healthCache.sarvam, spend: await getSpend() };
   });
 
   app.get("/api/spend", async () => getSpend());
@@ -224,7 +232,7 @@ export async function tutorRoutes(app: FastifyInstance) {
         if (isFoodSafetyQuestion(found.skill, message)) {
           const answer = await localize(safetyReply(req.body.language), req.body.language);
           keepReply(sessionId, answer, req.body.language);
-          return { reply: answer, audio: await inlineSpeech(answer, req.body) };
+          return { reply: answer, ...await inlineSpeech(answer, req.body) };
         }
         const store = sessionHistory(sessionId, found.skill);
         const content: ChatMessage["content"] = image
@@ -238,7 +246,7 @@ export async function tutorRoutes(app: FastifyInstance) {
         const answer = await localize(text, req.body.language);
         keepReply(sessionId, answer, req.body.language);
         remember(store, image ? `[photo attached] ${message}` : message, text);
-        return { skill: found.skill, model: found.cfg.tutor, reply: answer, audio: await inlineSpeech(answer, req.body), usage };
+        return { skill: found.skill, model: found.cfg.tutor, reply: answer, ...await inlineSpeech(answer, req.body), usage };
       } catch (e) {
         req.log.error(e);
         return upstreamError(reply, e, "tutor_unavailable");
@@ -292,10 +300,10 @@ export async function tutorRoutes(app: FastifyInstance) {
           ]));
         }
         const answer = await localize(text, req.body.language);
-        const speech = req.body.aloud === false ? null : await speak(spokenText(answer) || answer, findHost(host), req.body.language).catch(() => null);
+        const speech = await inlineSpeech(answer, { ...req.body, aloud: req.body.aloud !== false });
         keepReply(sessionId, answer, req.body.language);
         remember(store, transcript, text);
-        return { transcript, reply: answer, audio: speech };
+        return { transcript, reply: answer, audio: null, ...speech };
       } catch (e) {
         req.log.error(e);
         return upstreamError(reply, e, "voice_unavailable");
@@ -330,16 +338,17 @@ export async function tutorRoutes(app: FastifyInstance) {
         ]);
         const feedback = await localize(critique, req.body.language);
         let score = null;
-        let scoreError;
+        let scoreError, quota;
         try {
           score = await scoreSubmission(found.cfg.scorer, criteria, {
             lesson: lesson.title, submission: text.slice(0, 4000), feedback: critique, hasPhoto: !!image,
           });
         } catch (e) {
           req.log.warn("Prism scoring unavailable");
-          scoreError = e instanceof Error && e.message === "daily_spend_limit_reached" ? "daily_limit_reached" : "score_unavailable";
+          if (e instanceof QuotaError) quota = e.details();
+          scoreError = quota?.error ?? "score_unavailable";
         }
-        const sub = { score, scoreError, id: `sub-${Date.now()}`, sessionId, skill: found.skill, lessonId: lesson.id, feedback, createdAt: new Date().toISOString() };
+        const sub = { score, scoreError, quota, id: `sub-${Date.now()}`, sessionId, skill: found.skill, lessonId: lesson.id, feedback, createdAt: new Date().toISOString() };
         submissions.unshift(sub);
         if (submissions.length > MAX_SUBMISSIONS) submissions.length = MAX_SUBMISSIONS;
         const { sessionId: _omit, ...publicSub } = sub;
