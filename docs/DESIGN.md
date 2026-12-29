@@ -209,7 +209,7 @@ gantt
 
 ## 9b. 5-day build sprint (compressed plan)
 
-Assumes 1 builder with AI-assisted coding, Sarvam pay-as-you-go credits, and a deliberately narrowed scope: **1 lesson + 1 working tutor per skill, no dubbing, no billing, no mobile** (web first; cooking runs voice in-browser). Everything else moves to post-sprint.
+One developer will use Sarvam pay-as-you-go credits for a limited first release with **1 lesson + 1 working tutor per skill, no dubbing, no billing, no mobile** (web first; cooking runs voice in-browser). Everything else moves to post-sprint.
 
 **Day 1 — Skeleton + course core.** Repo + deploy skeleton (Fastify, Postgres or SQLite for speed, one-page React client), schema (`courses`, `lessons`, `submissions`, `feedback`), `config/models.json` routing, Sarvam key live. Seed 3 skills × 1 lesson from `CURRICULUM.md` (composition lesson, hooks lesson, knife-skills lesson). *Exit:* course path page renders 3 skills; `POST /api/tutor` gets a real `sarvam-105b` reply.
 
@@ -265,4 +265,4 @@ Assumes 1 builder with AI-assisted coding, Sarvam pay-as-you-go credits, and a d
 | Sarvam introductory prices change | Model IDs in config; budget at non-intro rates; OpenAI-compatible API keeps providers swappable behind the BFF |
 | AI video feels robotic | Script human review + Education voice tuning + real demo footage for technique segments; narration regenerated per-line, not whole video |
 | Voice tutoring latency in kitchen | `sarvam-105b-conversations` tuned for dialogue; WebSocket streaming Saaras + Bulbul; steps pre-fetched per recipe |
-| Learners expect ChatGPT-level English chat | Positioning is India-first: Hinglish support via Mayura/Saaras codemix is the differentiator, not a fallback |
+| Learners expect general English chat | Show how to ask lesson questions in English or Hinglish using Mayura and Saaras |
