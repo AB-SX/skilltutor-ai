@@ -2,7 +2,7 @@
 
 Learn cooking, photography or content creation with Asha and Rohan, then show them your work or ask a question aloud.
 
-**Learn a New Skill, Resolution 04** · [Open SkillTutor](https://skilltutor-ai.vercel.app) · [Watch the story video](https://skilltutor-ai.vercel.app/story-promo.mp4)
+**Learn a New Skill, Resolution 04** · [Open SkillTutor](https://skilltutor-ai.vercel.app) · [Watch the story video](https://skilltutor-ai.vercel.app/story-promo.mp4) · [Watch the project demo](docs/SkillTutor-AI-demo.mp4)
 
 | Choose a skill | Watch a lesson | Ask Asha in Hindi |
 | --- | --- | --- |
